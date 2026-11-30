@@ -8,7 +8,7 @@ and dark.
 ![Flow](preview.png)
 
 Flow's mod is ported from [cockpit](https://github.com/quaresc/cockpit)'s Herdr app mod by quaresc (MIT), under names of
-its own, and draws the data of cockpit's hub. Works with Claude Code, Codex and the other agents Herdr runs.
+its own, and draws the data of the hub. Works with Claude Code, Codex and the other agents Herdr runs.
 
 ## What you see
 
@@ -46,15 +46,16 @@ light). Type is Geist for the UI and Geist Mono 14 for terminals.
 
 ## How it behaves
 
-The views behave as cockpit's do (agent status marks, stages, answering in place, folders, the palette `⌘⇧P`, the keys
-in `keys.json` under `layout:flow`). Flow differs in four ways:
+The views behave as they did in cockpit (agent status marks, stages, answering in place, folders, the palette `⌘⇧P`,
+the keys in `keys.json` under `layout:flow`). Flow differs in four ways:
 
 - A notification's click on an app's row (to-do, runbook, meetings, monitor, routines, mail) or on an app's space
-  shows it in Flow; one on a PR opens its page, as Flow has no inbox. It doesn't run `cockpit focus`, which would switch the window to cockpit's layout.
-- Flow has no cockpit Update tag and no update dialog: it never reads `update.json` or installs a release. Run
+  shows it in Flow; one on a PR opens its page, as Flow has no inbox. It doesn't run `cockpit focus`, which would switch
+  the window to the hub's layout.
+- Flow has no hub Update tag and no update dialog: it never reads `update.json` or installs a release. Run
   `cockpit update` yourself when you want one.
-- Flow settings' Look tab shows the three Flow looks alone, and sessions cockpit drives without a terminal are listed but
-  can't be opened: Flow has no chat to read them in.
+- Flow settings' Look tab shows the three Flow looks alone, and sessions the hub drives without a terminal are listed
+  but can't be opened: Flow has no chat to read them in.
 - A split onto another machine (a terminal's right-click **Split right on…** / **Split down on…**) always runs from
   this computer, never from the tab's machine: `hc run --on` by default, or this computer's ssh, ssh jump or command
   route in `flow.json`. From a tab on another machine the pane shows that terminal. With no usable route, Flow asks for
@@ -73,20 +74,20 @@ in `keys.json` under `layout:flow`). Flow differs in four ways:
   the `machines` card, and the `runbook`, `todo`, `meetings`, `monitor`, `routines`, `mail` cards. `floating`: `queue`,
   edge left, align end, peek 44.
 - **One mod** `mods/flow/` (`mod.json`: `place: none`, focusable, the URL link handler). Every block is the same mod
-  with `props.app`, and so is every overlay it opens. `main.js` maps the name to a view class, `hub.js` talks to
-  cockpit's hub, and `ui.js` is the design kit.
+  with `props.app`, and so is every overlay it opens. `main.js` maps the name to a view class, `hub.js` talks to the
+  hub, and `ui.js` is the design kit.
 - **Themes** `themes/flow.json` and `themes/flow-light.json`, Flow's own (named like the layout, so Settings offers them
   only there). **Keys** `keys.json`, section `layout:flow`.
 
 ## Watch out
 
-- **It needs cockpit** for everything but the shell. Without it, Home shows how to install it. Install cockpit first
+- **It needs the hub** for everything but the shell. Without it, Home shows how to install it. Install cockpit first
   (`curl -fsSL https://raw.githubusercontent.com/quaresc/cockpit/main/install.sh | sh`, then `cockpit setup`), then
   `sh scripts/install.sh --switch`.
-- **Cockpit's own files stay.** Flow installs beside cockpit's layout and mod and never touches them. Removing them
-  would make cockpit's next update or `app install` switch the window to cockpit's layout as a first install does.
-- **The hub still drives cockpit's mod**: `cockpit focus <app>` from a shell switches the window to cockpit's layout,
-  an agent's `show` pane opens with cockpit's mod, and a Start work that opens a chat runs cockpit's command.
+- **The hub's own files stay.** Flow installs beside the hub's layout and mod and never touches them. Removing them
+  would make the hub's next update or `app install` switch the window to the hub's layout as a first install does.
+- **The hub still drives its own mod**: `cockpit focus <app>` from a shell switches the window to the hub's layout,
+  an agent's `show` pane opens with the hub's mod, and a Start work that opens a chat runs the hub's command.
 - **The side browser's spot** is measured from the window's right and bottom edges (`INSETS.flow` in `web.js`: the
   10px padding, the panel's border and the 44px activity bar on the right, the 34px status bar below). Keep the panel
   on the right, or change the insets with it.

@@ -150,7 +150,7 @@ test("opening the panel on the browser widens it for a page", async () => {
   assert.equal(node("panel").hidden, false);
 });
 
-test("a popup of cockpit's covers the slot while it lives", async () => {
+test("a popup of the hub's covers the slot while it lives", async () => {
   const { web } = await load("flow");
   const now = 100_000;
   assert.equal(web.covered(now, [{ app: "web", overlay: false, beat: now }]), false, "the slot itself is no cover");

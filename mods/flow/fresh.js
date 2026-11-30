@@ -32,6 +32,9 @@ export const clock = (ms) => {
 
 const span = (ms) => (ms < 60_000 ? `${Math.round(ms / 1000)} s` : ms < 3_600_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 3_600_000)} h`);
 
+/** A sentence the hub wrote, said as Flow's: a leading "cockpit" becomes "the hub", then the sentence is capitalized. */
+const sentence = (text) => String(text).replace(/^cockpit\b/i, "the hub").replace(/^./, (c) => c.toUpperCase());
+
 /**
  * One source's chip: `{id, label, text, words, tone: quiet | warn | bad, state, action: {kind: sign_in | refresh, label,
  * key} | null, tooltip}`. `clock` writes times (HH:MM); tests pass their own.
@@ -59,11 +62,11 @@ export function chip(s, now, { clock: hm = clock, readOnly = false } = {}) {
     // A login that is not a command (a token from the environment) is said as it is, and read again once done.
     const said = s.login && s.login.includes(": ");
     action =
-      kind === "auth" && said ? { kind: "refresh", label: `${s.login[0].toUpperCase()}${s.login.slice(1)}`, key: "R" }
+      kind === "auth" && said ? { kind: "refresh", label: sentence(s.login), key: "R" }
       : kind === "auth" ? { kind: "sign_in", label: s.login ? `Sign in again: ${s.login}` : "Sign in again", key: "L" }
       : kind === "rate" ? { kind: "refresh", label: s.next ? `Read again at ${hm(s.next)}, when the limit resets` : "Read again once the limit resets", key: "R" }
       : { kind: "refresh", label: "Read it again now", key: "R" };
-    tooltip = `${s.error.message} · since ${since} · ${read}`;
+    tooltip = `${sentence(s.error.message)} · since ${since} · ${read}`;
   } else if (st === "stale") {
     tone = "warn";
     words = `stale, ${ago(s.at, now)}`;

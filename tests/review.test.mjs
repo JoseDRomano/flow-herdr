@@ -232,7 +232,7 @@ async function reviewModule(answers) {
 
 test("the review reads the changes again by itself once the hub is back, and the error goes even when nothing changed", async () => {
   const model = { scope: "uncommitted", hash: "h1", files: [] };
-  const answers = [model, new Error("the cockpit hub was stopped on purpose"), { same: true, hash: "h1" }];
+  const answers = [model, new Error("the hub was stopped on purpose"), { same: true, hash: "h1" }];
   const { Review } = await reviewModule(answers);
   const r = Object.create(Review.prototype);
   Object.assign(r, { repo: API, scope: "uncommitted", model: null, error: null, loading: false, next: 0, fresh: false, rows: [], loaded: new Set(), step: 0, diff: { whole: () => [], set() {} }, applyStep() {} });

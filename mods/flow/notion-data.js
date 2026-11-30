@@ -1,4 +1,4 @@
-// Notion for Flow: the calls the Notion screen makes to Notion's hosted MCP server through cockpit's connector, and the
+// Notion for Flow: the calls the Notion screen makes to Notion's hosted MCP server through the hub's connector, and the
 // pages, search results and boards it makes of each answer. `callArgs` builds the caller's call; nothing here has side
 // effects.
 
@@ -15,10 +15,10 @@ export {
 /** How much the screen reads at a time. */
 export const LIMITS = { favorites: 8, recent: 20, search: 20 };
 
-/** cockpit's command line that calls one tool of Notion's MCP server. */
+/** The hub's command line that calls one tool of Notion's MCP server. */
 export const callArgs = (tool, args = {}) => ["connector", "call", SERVER, tool, JSON.stringify(args)];
 
-/** cockpit's command line that signs in to Notion in the browser. */
+/** The hub's command line that signs in to Notion in the browser. */
 export const loginArgs = ["connector", "login", SERVER];
 
 /** The arguments of the reads the screen makes. */
@@ -48,10 +48,10 @@ export function errorOf(result) {
   const found = failure(text);
   if (found.login) return found;
   if (/(not signed in|no stored login|login required|not authenticated|reconnect)/i.test(text)) {
-    return { login: true, message: "cockpit isn't signed in to Notion." };
+    return { login: true, message: "The hub isn't signed in to Notion." };
   }
-  if (/(read-only|remote cockpit|another machine)/i.test(text)) {
-    return { login: false, remote: true, message: "This window shows a cockpit on another machine: connect Notion there." };
+  if (/(read-only|remote hub|another machine)/i.test(text)) {
+    return { login: false, remote: true, message: "This window shows a hub on another machine: connect Notion there." };
   }
   return found;
 }

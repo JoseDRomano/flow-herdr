@@ -9,6 +9,7 @@ import { props, openOverlay, closeOverlay } from "herdr";
 import * as hub from "./hub.js";
 import { ago } from "./fresh.js";
 import { tokens, alpha, TEXT, RADIUS, Icon, Button, Badge, Spinner, KeyHints, PageHeader, Toaster, HubDown, sourceKey, runSource, AgentLogo, iconOf } from "./ui.js";
+import { tick as probeNow } from "./probe.js";
 
 export function openUsage() {
   openOverlay({ mod: "flow", props: { app: "usage" }, kind: "dialog", key: "flow-usage", width: 680, height: 0.88 });
@@ -17,7 +18,7 @@ export function openUsage() {
 // ---------------------------------------------------------------------------------------------------------------------
 // Words and figures, the same on every surface
 
-/** "~$1.84", "~$0.004": a cost cockpit estimated, never billed as such; "–" when there is none. */
+/** "~$1.84", "~$0.004": a cost the hub estimated, never billed as such; "–" when there is none. */
 export function estimate(usd) {
   if (usd === null || usd === undefined) return "–";
   return usd > 0 && usd < 0.01 ? `~$${usd.toFixed(3)}` : usd >= 100 ? `~$${Math.round(usd)}` : `~$${usd.toFixed(2)}`;
@@ -315,6 +316,8 @@ export default class Usage {
         cx.notify();
       },
     );
+    // Opened on a reading older than a few minutes, a probe reads Claude's limits again rather than wait for the beat.
+    probeNow(cx, () => this.value?.windows);
   }
 
   close() {

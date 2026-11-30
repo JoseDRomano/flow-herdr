@@ -179,7 +179,7 @@ test("a subscription the window's watchdog stopped is noticed and opened again",
 });
 
 // hub.subscribe with the hub stopped: "connecting", then the error, again at each retry until stopped.
-const STOPPED = "error: the cockpit hub was stopped on purpose";
+const STOPPED = "error: the hub was stopped on purpose";
 function stoppedHub() {
   const opened = [];
   const open = (cx, opts, onMessage, onState) => {

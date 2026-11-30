@@ -1,12 +1,20 @@
-// cockpit's install and config.json as the window reads them, for the few options a mod acts on by itself. It imports
-// nothing of cockpit's, so a link handler loads it without the hub.
+// The hub's install and config.json as the window reads them, for the few options a mod acts on by itself. It imports
+// nothing of the hub's, so a link handler loads it without it.
 
 import { appHome, readTextFile } from "herdr";
 
-/** Where cockpit lives, as `cockpit app install` wrote it: {bin, home, cache, env, machine?}, or null. */
+// The hub's own install contract: its install file, its config folder and the file name inside it. These stay cockpit's.
+export const INSTALL_FILE = "cockpit.json";
+export const CONFIG_DIR = ".config/cockpit";
+export const CONFIG_FILE = "config.json";
+
+/** The config.json the hub reads for an install whose HOME is `home`. */
+export const configPath = (home) => `${home}/${CONFIG_DIR}/${CONFIG_FILE}`;
+
+/** Where the hub lives, as its installer wrote it: {bin, home, cache, env, machine?}, or null. */
 export async function installOf() {
   try {
-    return JSON.parse((await readTextFile(`${appHome()}/cockpit.json`)) ?? "null");
+    return JSON.parse((await readTextFile(`${appHome()}/${INSTALL_FILE}`)) ?? "null");
   } catch {
     return null;
   }
@@ -16,7 +24,7 @@ export async function installOf() {
 export async function readConfig(install) {
   const where = install ?? (await installOf());
   if (!where || where.machine) return null;
-  for (const path of [where.cache && `${where.cache}/config.json`, where.home && `${where.home}/.config/cockpit/config.json`].filter(Boolean)) {
+  for (const path of [where.cache && `${where.cache}/${CONFIG_FILE}`, where.home && configPath(where.home)].filter(Boolean)) {
     try {
       const config = JSON.parse((await readTextFile(path)) ?? "null");
       if (config) return config;

@@ -51,7 +51,7 @@ function shown() {
 }
 
 export default class Review {
-  /** A file of the diff opens beside the agent, in cockpit's editor; a large file's lines are read once asked for. */
+  /** A file of the diff opens beside the agent, in the config's editor; a large file's lines are read once asked for. */
   withOpen(diff) {
     diff.onOpen = (path) => this.repo && openCode(`${this.repo}/${path}`, { terminal: this.terminal ?? undefined });
     diff.onLoad = (path) => {

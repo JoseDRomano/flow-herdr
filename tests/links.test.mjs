@@ -65,5 +65,5 @@ test("files, other machines, remote installs and odd links stay Herdr's", async 
   assert.equal(link.routeOf(click("https://acme.example"), config, { ...install, machine: "runner" }), null);
   assert.equal(link.routeOf(click("vscode://file/a.rs"), config, install), null);
   assert.equal(link.routeOf(click("https://acme.example"), null, install), null, "no config: the browser");
-  assert.equal(link.routeOf(click("https://acme.example"), config, null), null, "cockpit not installed");
+  assert.equal(link.routeOf(click("https://acme.example"), config, null), null, "the hub not installed");
 });

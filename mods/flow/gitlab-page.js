@@ -1,5 +1,5 @@
 // The GitLab screen: the person's activity, merge requests, pipelines, issues and projects, read from GitLab's MCP server
-// through cockpit's connector. Read-only: it browses, filters and opens pages in GitLab, and changes nothing there.
+// through the hub's connector. Read-only: it browses, filters and opens pages in GitLab, and changes nothing there.
 // Keys: 1–5 for the tabs, j k to move, ⏎ to open, r to read again, / to filter, p for the project menu, m for a row's menu.
 
 import { div } from "gpui-kit";
@@ -108,7 +108,7 @@ export default class GitlabPage {
 
   /** One call to GitLab's MCP server, its answer as an object; a failed call throws its reason. */
   async call(tool, args = {}) {
-    const r = await hub.cockpit(callArgs(tool, args), { timeout: 90_000 });
+    const r = await hub.cli(callArgs(tool, args), { timeout: 90_000 });
     if (!r || r.code !== 0) throw new Error(failure(r));
     return parseAnswer(r.stdout);
   }

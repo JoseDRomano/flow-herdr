@@ -1,4 +1,4 @@
-// A pane's header in the cockpit layout (`pane.header.content` = {mod: "flow", props: {app: "pane"}}): the program's
+// A pane's header in the Flow layout (`pane.header.content` = {mod: "flow", props: {app: "pane"}}): the program's
 // icon, the name given to the pane else its program or title, the machine a bridge pane reaches (bridge.js), the folder
 // and branch, the agent's status; on hover, Open in editor, Fork (an agent's session), Rename, Herdr's split, a split
 // onto another machine, zoom and close. Herdr gives each copy `props().pane`

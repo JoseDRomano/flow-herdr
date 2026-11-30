@@ -108,10 +108,10 @@ for (const [name, globals] of [["TextDecoder", { TextDecoder }], ["the percent f
 test("remote actions and commands cannot operate the runner's desktop", async t => {
   const f = await fixture(t);
   await assert.rejects(f.hub.act("inbox", "review", [{}]), /read-only/);
-  await assert.rejects(f.hub.cockpit(["resume", "all"]), /read-only/);
+  await assert.rejects(f.hub.cli(["resume", "all"]), /read-only/);
   await assert.rejects(f.hub.act("review", "open_reviewr", ["/runner/acme/api"]), /read-only/);
-  await assert.rejects(f.hub.cockpit(["hub", "act", "inbox", "review", "[]"]), /read-only/);
-  await assert.rejects(f.hub.cockpit(["hub", "act", "review", "send"]), /read-only/);
+  await assert.rejects(f.hub.cli(["hub", "act", "inbox", "review", "[]"]), /read-only/);
+  await assert.rejects(f.hub.cli(["hub", "act", "review", "send"]), /read-only/);
   await assert.rejects(f.hub.go({ app: "session", key: "past" }), /read-only/);
   assert.equal(f.messages.length, 0);
   assert.equal(f.calls.filter(call => call[0] === "exec").length, 0);
@@ -150,7 +150,7 @@ test("remote runbook edits and runs go to the runner with their armed key, and n
   ]);
   assert.equal(f.messages.length, 0, "no write travels over TCP");
   for (const action of ["delete", "update", "talk", "focus_session", "open_pr"]) await assert.rejects(f.hub.act("runbook", action, [{ $book: "eng-412" }]), /read-only/);
-  await assert.rejects(f.hub.cockpit(["hub", "act", "runbook", "delete", "[]"]), /read-only/);
+  await assert.rejects(f.hub.cli(["hub", "act", "runbook", "delete", "[]"]), /read-only/);
   assert.equal(f.calls.filter(call => call[0] === "exec").length, runs.length);
 });
 
@@ -212,7 +212,7 @@ for (const remote of [true, false]) test(`a PR the hub's inbox names opens its p
   const f = await fixture(t, remote);
   const pr = "https://github.com/acme/api/pull/4";
   await f.hub.go({ app: "inbox", key: pr });
-  await f.hub.cockpit(["focus", `herdr-app:inbox:${pr}`]);
+  await f.hub.cli(["focus", `herdr-app:inbox:${pr}`]);
   await until(() => f.calls.filter(call => call[0] === "exec").length === 2);
   const opened = f.calls.filter(call => call[0] === "exec");
   assert.deepEqual(opened.map(call => call[2].at(-1)), [pr, pr]);
@@ -224,7 +224,7 @@ for (const remote of [true, false]) test(`a PR the hub's inbox names opens its p
 test("runner startup never receives the desktop's app home", async t => {
   const f = await fixture(t);
   f.install.env = { HERDR_APP_HOME: "C:/wrong", COCKPIT_FRONTEND: "tui" };
-  await f.hub.cockpit(["hub", "start"]);
+  await f.hub.cli(["hub", "start"]);
   const [, command, args, options] = f.calls.find(call => call[0] === "exec");
   assert.equal(command, "env");
   assert.equal(options.on, "runner");
@@ -235,12 +235,12 @@ test("runner startup never receives the desktop's app home", async t => {
 
 test("on this machine a notification's app row shows in Flow, and the rest still goes to cockpit focus", async t => {
   const f = await fixture(t, false);
-  await f.hub.cockpit(["focus", "herdr-app:meeting:standup"]);
-  await f.hub.cockpit(["focus", "space:to-do"]);
+  await f.hub.cli(["focus", "herdr-app:meeting:standup"]);
+  await f.hub.cli(["focus", "space:to-do"]);
   assert.deepEqual(JSON.parse(JSON.stringify(f.calls.filter(c => c[0] === "run"))), [["run", "flow.go:meetings"], ["run", "flow.go:todo"]]);
-  assert.ok(!f.calls.some(c => c[0] === "exec"), "cockpit focus would switch the window to cockpit's layout");
-  await f.hub.cockpit(["focus", "tab:w3:t2"]);
-  await f.hub.cockpit(["focus", "space:acme-api"]);
+  assert.ok(!f.calls.some(c => c[0] === "exec"), "hub focus would switch the window to the hub's layout");
+  await f.hub.cli(["focus", "tab:w3:t2"]);
+  await f.hub.cli(["focus", "space:acme-api"]);
   const focused = f.calls.filter(c => c[0] === "exec").map(([, , args]) => args.slice(-2).join(" "));
   assert.deepEqual(focused, ["focus tab:w3:t2", "focus space:acme-api"]);
 });
@@ -406,7 +406,7 @@ test("runbook notification navigation keeps the slug and step list", async t => 
   const sub = f.hub.subscribe(r.cx, { views: ["runbook"], focus: "runbook" }, r.message);
   t.after(() => sub.stop());
   await until(() => r.received.length === 1);
-  await f.hub.cockpit(["focus", "herdr-app:runbook:release:1,2"]);
+  await f.hub.cli(["focus", "herdr-app:runbook:release:1,2"]);
   assert.equal(r.received.at(-1).target.key, "release");
   assert.deepEqual(Array.from(r.received.at(-1).target.steps), ["1", "2"]);
   sub.stop();
@@ -436,15 +436,15 @@ test("remote agent models carry their machine through reads and subscriptions", 
 
 test("a notification that names a space opens it on the desktop", async t => {
   const f = await fixture(t);
-  await f.hub.cockpit(["focus", "herdr-app:space:runbook"]);
+  await f.hub.cli(["focus", "herdr-app:space:runbook"]);
   assert.deepEqual(f.calls.find(call => call[0] === "run"), ["run", "flow.go:runbook"]);
   assert.equal(f.messages.length, 0);
 });
 
 test("a notification that needs the runner's own terminals says so", async t => {
   const f = await fixture(t);
-  await assert.rejects(f.hub.cockpit(["focus", "herdr-app:workspace:s1"]), /read-only/);
-  await assert.rejects(f.hub.cockpit(["focus", "herdr-app:resume"]), /read-only/);
+  await assert.rejects(f.hub.cli(["focus", "herdr-app:workspace:s1"]), /read-only/);
+  await assert.rejects(f.hub.cli(["focus", "herdr-app:resume"]), /read-only/);
 });
 
 test("a task is given up when its own timer goes quiet or its steps outlast every bound, never while it waits to retry", async t => {
@@ -507,7 +507,7 @@ test("a hub stopped on purpose is started again only by Start it, and a runner's
   assert.ok(started(local.calls), "Start it starts it");
   const remote = await fixture(t, true);
   remote.behavior.exec = { code: 1, stdout: "", stderr: "" };
-  await assert.rejects(remote.hub.startHub(), /runner's cockpit hub is not running/);
+  await assert.rejects(remote.hub.startHub(), /runner's hub is not running/);
   assert.ok(!started(remote.calls), "the desk only asked whether it runs");
 });
 
@@ -540,9 +540,9 @@ test("a machine that slept takes no copy for gone: all three keep their values a
 
 test("every surface words a hub that does not answer the same way: stopped on purpose, else not running", async t => {
   const { hub } = await fixture(t, false);
-  assert.equal(hub.downWords("error: the cockpit hub was stopped on purpose"), "The cockpit hub was stopped");
-  assert.equal(hub.downWords("error: connect ECONNREFUSED 127.0.0.1:7410"), "The cockpit hub isn't running");
-  assert.equal(hub.downWords("error: the cockpit hub was stopped on purpose", true), "Hub stopped");
+  assert.equal(hub.downWords("error: the hub was stopped on purpose"), "The hub was stopped");
+  assert.equal(hub.downWords("error: connect ECONNREFUSED 127.0.0.1:7410"), "The hub isn't running");
+  assert.equal(hub.downWords("error: the hub was stopped on purpose", true), "Hub stopped");
   assert.equal(hub.downWords("error: timed out", true), "Hub not running");
 });
 
@@ -561,10 +561,10 @@ test("the window keeps why it last failed to reach the hub, in the error's own w
   assert.equal(f.hub.lastFailure().message, "cockpit hub: address already in use (port 7410)");
   assert.ok(f.hub.lastFailure().at > 0);
   assert.equal(f.hub.downReason(state), "cockpit hub: address already in use (port 7410)");
-  assert.equal(f.hub.downTip(state), "The cockpit hub isn't running: cockpit hub: address already in use (port 7410)");
+  assert.equal(f.hub.downTip(state), "The hub isn't running: cockpit hub: address already in use (port 7410)");
   // While it tries again, the reason of the try before is still the one to say.
   assert.equal(f.hub.downReason("connecting"), "cockpit hub: address already in use (port 7410)");
-  assert.equal(f.hub.downTip("error: the cockpit hub was stopped on purpose"), "The cockpit hub was stopped on purpose, with cockpit hub stop");
+  assert.equal(f.hub.downTip("error: the hub was stopped on purpose"), "The hub was stopped on purpose, with cockpit hub stop");
   sub.stop();
   // A subscription its own copy stopped says nothing about the hub.
   assert.equal(f.hub.lastFailure().message, "cockpit hub: address already in use (port 7410)");

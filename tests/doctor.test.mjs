@@ -69,7 +69,7 @@ function drawing() {
 }
 
 /**
- * A mod (`entry`, doctor.js by default) on a fake hub: `cockpit` answers with `stdout`, or each run with the next of
+ * A mod (`entry`, doctor.js by default) on a fake hub: `cli` answers with `stdout`, or each run with the next of
  * `answers` (a function, so a test can hold one back); `act` records its calls and saves an option as the hub would
  * (`refuse[key]` says why not); `subscribe` gives the options view and the link's state, which `link(state)` changes.
  */
@@ -99,7 +99,7 @@ async function fixture(stdout = JSON.stringify(REPORT), answers = null, { entry 
     "gpui-kit": { ...d.primitives },
     "gpui-base": { ...d.primitives, InputState: { new: (o) => input(o) }, Input: { new: (s) => Object.assign(d.element("input"), { state: s }) } },
     "./hub.js": {
-      cockpit: async (args) => (ran.push(args), answers ? answers.shift()(args) : { code: 0, stdout, stderr: "" }),
+      cli: async (args) => (ran.push(args), answers ? answers.shift()(args) : { code: 0, stdout, stderr: "" }),
       act: async (...args) => {
         acts.push(args);
         const [app, action, [arg] = []] = args;
@@ -136,9 +136,9 @@ async function fixture(stdout = JSON.stringify(REPORT), answers = null, { entry 
       lastFailure: () => state.failure,
       isNotInstalled: (e) => String(e).includes("not installed in this Herdr home"),
       isStoppedOnPurpose: (e) => String(e).includes("stopped on purpose"),
-      downWords: (e, short = false) => (String(e).includes("stopped on purpose") ? (short ? "Hub stopped" : "The cockpit hub was stopped") : short ? "Hub not running" : "The cockpit hub isn't running"),
+      downWords: (e, short = false) => (String(e).includes("stopped on purpose") ? (short ? "Hub stopped" : "The hub was stopped") : short ? "Hub not running" : "The hub isn't running"),
       downReason: (e) => String(e).replace(/^error:\s*/, ""),
-      downTip: (e) => `The cockpit hub isn't running: ${String(e).replace(/^error:\s*/, "")}`,
+      downTip: (e) => `The hub isn't running: ${String(e).replace(/^error:\s*/, "")}`,
       openUrl: async () => ({ code: 0 }),
     },
   };
@@ -210,14 +210,14 @@ async function sheet(f, p = {}) {
   return { s, cx, toasts, settled, sets, option };
 }
 
-test("the report is read from cockpit doctor --json, cached when asked", async () => {
+test("the report is read from the hub doctor --json, cached when asked", async () => {
   const f = await fixture();
   const report = await f.doctor.loadDoctor({ cached: true });
   assert.deepEqual(plain(f.ran), [["doctor", "--json", "--cached"]]);
   assert.equal(report.summary.fail, 1);
   assert.deepEqual(plain(f.doctor.toDo(report).map((s) => s.id)), ["github", "tools", "tickets"]);
   const broken = await fixture("");
-  await assert.rejects(broken.doctor.loadDoctor(), /cockpit doctor did not answer/);
+  await assert.rejects(broken.doctor.loadDoctor(), /the hub doctor did not answer/);
 });
 
 test("a fix runs through the hub on the report it was shown in, and words are copied", async () => {
@@ -654,7 +654,7 @@ test("the options are drawn section by section, each with its default, then what
   const order = ["QUEUE AND CI", "Send queued prompts on their own", "CHAT", "USAGE", "REFRESH", "BRIEFS AND RECAPS", "IN CONFIG.JSON", "usage.commands"].map((w) => words.indexOf(w));
   assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), `${order}`);
   assert.ok(words.includes("Default: on · since 0.41.0 · queue.drain"));
-  assert.ok(words.includes("Default: Whole week · agents.pace"), "an option cockpit always read names no version");
+  assert.ok(words.includes("Default: Whole week · agents.pace"), "an option the hub always read names no version");
   assert.ok(words.includes("Default: 30 s · refresh.github") && words.includes("Default: 08:30 · brief.at"));
   assert.ok(words.includes("new"), "the one an update brought and not seen yet");
   assert.ok(words.includes("Open config.json in VS Code") && words.includes("A command per agent id that prints its limits."));
@@ -670,13 +670,13 @@ test("the options are drawn section by section, each with its default, then what
   assert.deepEqual(scrolled, [s.rowAt[`option:${s.options[0].key}`], s.rowAt.end]);
 });
 
-test("the header says the installed cockpit's version and never looks for a newer one", async () => {
+test("the header says the installed hub's version and never looks for a newer one", async () => {
   const f = await fixture();
   const { s, cx } = await sheet(f);
   assert.equal(s.version, "0.40.4");
   assert.deepEqual(plain(f.acts.filter(([app]) => app === "update")), [], "no update check is asked for");
   const words = f.words(s.render(cx));
-  assert.ok(words.includes("Cockpit 0.40.4"), "the installed version");
+  assert.ok(words.includes("Flow · hub 0.40.4"), "the installed version");
   assert.ok(!words.some((w) => /check for updates|update to/i.test(w)), "no update button");
 });
 
@@ -687,7 +687,7 @@ test("with the hub down the sheet still opens, says why in the error's own words
   assert.equal(s.options, null, "no option was read");
   const k = { ring: "#55f", border: "#333", selected: "#222", background: "#111", foreground: "#eee", mutedFg: "#aaa", accent: "#222", destructive: "#f00", dim: "#888", input: "#444", primary: "#fff", primaryFg: "#000", muted: "#222" };
   const options = s.optionRows(k).flatMap((row) => f.words(row));
-  assert.ok(options.includes("The cockpit hub isn't running: this window cannot reach it"), options.join(" | "));
+  assert.ok(options.includes("The hub isn't running: this window cannot reach it"), options.join(" | "));
   assert.ok(options.includes("Why: cockpit hub: address already in use (port 7410)"));
   assert.ok(options.includes("Start it") && options.includes("Open config.json in VS Code"), "the file still opens without the hub");
   // Health says the same above its checks, which run without the hub, and counts it.
@@ -705,12 +705,12 @@ test("with the hub down the sheet still opens, says why in the error's own words
   assert.deepEqual(plain(f.started.map((o) => o.explicit)), [true]);
   assert.deepEqual(toasts.at(-1).slice(0, 3), ["The hub did not start", undefined, "cockpit hub: address already in use (port 7410)"]);
   // A hub stopped on purpose says so; one that answers again brings the options, and the row goes.
-  f.link("error: the cockpit hub was stopped on purpose");
+  f.link("error: the hub was stopped on purpose");
   assert.ok(f.words(s.hubRow(k, "x")).includes("It was stopped with cockpit hub stop, and no window starts it again until you do."));
   f.state.failure = { message: "connect ECONNREFUSED 127.0.0.1:7410", at: 1 };
   f.link("connecting");
   const trying = f.words(s.hubRow(k, "x"));
-  assert.ok(trying.includes("Reaching the cockpit hub…") && trying.includes("The last try failed: connect ECONNREFUSED 127.0.0.1:7410") && !trying.includes("Start it"));
+  assert.ok(trying.includes("Reaching the hub…") && trying.includes("The last try failed: connect ECONNREFUSED 127.0.0.1:7410") && !trying.includes("Start it"));
   f.link("live");
   assert.equal(s.hubRow(k, "x"), null);
   assert.equal(s.options.length, OPTIONS.length);
@@ -728,7 +728,7 @@ test("a read the window never answers is given up: the sheet says so and Check a
   const s = new f.doctor.default();
   s.init({ tab: "health" }, cx);
   await Promise.all(tasks);
-  assert.deepEqual([s.running, s.report, s.error], [false, null, "cockpit doctor did not answer"]);
+  assert.deepEqual([s.running, s.report, s.error], [false, null, "the hub doctor did not answer"]);
   assert.equal(s.options.length, OPTIONS.length, "the options came all the same");
   s.key({ keystroke: "r" }, cx);
   await Promise.all(tasks);
@@ -769,11 +769,11 @@ test("a press on a toast stays the toast's: its Undo does not also press what is
 test("the status bar's hub item says why the window last failed to reach the hub", async () => {
   const f = await fixture(undefined, null, { entry: "./status.js" });
   assert.equal(f.mod.hubTip("error: cockpit hub: address already in use (port 7410)", true),
-    "The cockpit hub isn't running: cockpit hub: address already in use (port 7410). Click to start it; Flow settings, under Health, says more");
-  assert.equal(f.mod.hubTip("error: connect ECONNREFUSED 127.0.0.1:7410", false), "The cockpit hub isn't running: connect ECONNREFUSED 127.0.0.1:7410");
-  assert.equal(f.mod.hubTip("connecting"), "Reaching the cockpit hub…");
+    "The hub isn't running: cockpit hub: address already in use (port 7410). Click to start it; Flow settings, under Health, says more");
+  assert.equal(f.mod.hubTip("error: connect ECONNREFUSED 127.0.0.1:7410", false), "The hub isn't running: connect ECONNREFUSED 127.0.0.1:7410");
+  assert.equal(f.mod.hubTip("connecting"), "Reaching the hub…");
   f.state.failure = { message: "hub.json did not answer", at: 1 };
-  assert.equal(f.mod.hubTip("connecting"), "Reaching the cockpit hub… The last try failed: hub.json did not answer");
+  assert.equal(f.mod.hubTip("connecting"), "Reaching the hub… The last try failed: hub.json did not answer");
 });
 
 test("Fix all asks once with a line per fix, counts only what the hub can run, and runs them in one act", async () => {
@@ -797,7 +797,7 @@ test("Fix all asks once with a line per fix, counts only what the hub can run, a
     const button = drawn().find((el) => el?.kids?.includes("Fix all (2)"));
     assert.ok(button, `${layout}: Fix all counts the two the hub can run`);
     const tip = button.made.find(([name]) => name === "tooltip")[1];
-    assert.equal(tip, "Run the 2 fixes cockpit can run, after one confirm", `${layout}: its key is on the button`);
+    assert.equal(tip, "Run the 2 fixes the hub can run, after one confirm", `${layout}: its key is on the button`);
     button.made.find(([name]) => name === "on_click")[1]({}, cx);
     assert.equal(s.asking?.items.length, 2);
     const dialog = drawn().find((el) => el?.made?.some(([name, id]) => name === "id" && id === "diag-confirm"));
@@ -843,12 +843,12 @@ test("Fix all asks once with a line per fix, counts only what the hub can run, a
   assert.equal(o.s.asking, null);
 });
 
-test("the Agents tab says driven for an agent cockpit can run itself, and its tooltip says what that means", async () => {
+test("the Agents tab says driven for an agent the hub can run itself, and its tooltip says what that means", async () => {
   const report = { ...REPORT, agents: [{ id: "claude", name: "Claude Code", icon: "claude", installed: true, default: true, path: "/opt/acme/bin/claude", can: { start: true, resume: true, fork: true, headless: true, driven: true }, tools: "plugin" }] };
   const f = await fixture(JSON.stringify(report));
   const { s } = await sheet(f, { tab: "agents" });
   const words = f.words(s.agentsEl({ foreground: "#eee", mutedFg: "#aaa", dim: "#888", border: "#333" }));
-  assert.ok(words.includes("driven") && words.includes("cockpit can run it itself, without a terminal"), words.join(" | "));
+  assert.ok(words.includes("driven") && words.includes("the hub can run it itself, without a terminal"), words.join(" | "));
   assert.ok(!words.includes("in chat"));
 });
 
@@ -916,7 +916,7 @@ function dialogCx() {
 const curl = (status) => async (cmd, args) => (cmd === "curl" ? { code: 0, stdout: String(status(args.at(-1))), stderr: "" } : { code: 0, stdout: "", stderr: "" });
 const acmeGitlab = (url) => (url === "https://gitlab.acme.example/api/v4/version" || url === "https://gitlab.acme.example/api/v4/mcp" ? 401 : 404);
 
-/** cockpit mapping a section as `cockpit connector map` does: written into config.json with its tools. */
+/** The hub mapping a section as `cockpit connector map` does: written into config.json with its tools. */
 const mapsInto = (f, section) => () => {
   const config = JSON.parse(f.state.files[CONFIG]);
   config[section] = { server: "GitLab", name: "GitLab", enabled: true, tools: { listMine: { tool: "list_merge_requests" } }, fields: { prs: "" } };
@@ -933,7 +933,7 @@ test("the Flow tab draws the window, its figures and its doors, and the rail rea
   for (const w of ["The Flow window", "Home", "Work", "Review", "Panel", "Threads", "Open threads", "Everyday keys", "At hand", "New thread", "Add machine", "Connect GitLab", "Usage", "1 failing"]) assert.ok(words.includes(w), w);
   // The rail: seven doors, with the health count.
   const rail = f.words(s.nav(k, false));
-  for (const w of ["Flow", "Look", "Agents", "Work", "Data", "Health", "Advanced", "The window at a glance", "Cockpit's other options"]) assert.ok(rail.includes(w), w);
+  for (const w of ["Flow", "Look", "Agents", "Work", "Data", "Health", "Advanced", "The window at a glance", "Other hub options"]) assert.ok(rail.includes(w), w);
   assert.ok(rail.includes("2"), "two checks to look at");
   assert.ok(rail.includes("Switch tabs") && rail.includes("Close"), "the rail keeps its keys at hand");
   const agents = f.flat(s.nav(k, false)).find((el) => el?.made?.some(([name, id]) => name === "id" && id === "settings-nav-agents"));
@@ -957,7 +957,7 @@ test("the Flow tab draws the window, its figures and its doors, and the rail rea
   }
 });
 
-test("the Flow tabs show only what Flow acts on, and Advanced keeps every other cockpit option", async () => {
+test("the Flow tabs show only what Flow acts on, and Advanced keeps every other hub option", async () => {
   const f = await fixture();
   const { s } = await sheet(f);
   const keys = (tab) => plain(s.optionList(tab).map((o) => o.key));
@@ -969,13 +969,13 @@ test("the Flow tabs show only what Flow acts on, and Advanced keeps every other 
   const shown = ["agents", "work", "data", "advanced"].flatMap(keys);
   assert.equal(shown.length, OPTIONS.length);
   assert.deepEqual([...shown].sort(), OPTIONS.map((o) => o.key).sort());
-  // The cards say what each door holds, and Work keeps cockpit's chat and Start work out.
+  // The cards say what each door holds, and Work keeps the hub's chat and Start work out.
   const k = { ring: "#55f", border: "#333", selected: "#222", background: "#111", foreground: "#eee", mutedFg: "#aaa", accent: "#222", destructive: "#f00", dim: "#888", input: "#444", primary: "#fff", primaryFg: "#000", muted: "#222", card: "#181818", success: "#0a0" };
   const work = s.workEl(k).flatMap((row) => f.words(row));
   for (const w of ["Threads", "New thread", "Queue and CI", "Briefs and recaps"]) assert.ok(work.includes(w), w);
-  assert.ok(!work.includes("Start work") && !work.includes("Cockpit's other options"));
+  assert.ok(!work.includes("Start work") && !work.includes("Other hub options"));
   const advanced = s.advancedEl(k).flatMap((row) => f.words(row));
-  assert.ok(advanced.includes("Cockpit's other options") && advanced.includes("CHAT") && advanced.includes("Suggest next prompts"), advanced.join(" | "));
+  assert.ok(advanced.includes("Other hub options") && advanced.includes("CHAT") && advanced.includes("Suggest next prompts"), advanced.join(" | "));
   assert.ok(!advanced.includes("Queue and CI"), "no option drawn twice");
 });
 
@@ -992,7 +992,7 @@ test("the Options tab offers Connect GitLab, and says what is connected once it 
   assert.ok(words.includes("Connected to gitlab.acme.example: merge requests."), words.join(" | "));
 });
 
-test("Connect GitLab shows while the options load and when cockpit has none, since it needs neither", async () => {
+test("Connect GitLab shows while the options load and when the hub has none, since it needs neither", async () => {
   const f = await fixture();
   const { s } = await sheet(f);
   const k = { ring: "#55f", border: "#333", selected: "#222", background: "#111", foreground: "#eee", mutedFg: "#aaa", accent: "#222", destructive: "#f00", dim: "#888", input: "#444", primary: "#fff", primaryFg: "#000", muted: "#222", success: "#0a0", card: "#111" };
@@ -1002,7 +1002,7 @@ test("Connect GitLab shows while the options load and when cockpit has none, sin
   s.options = null;
   assert.ok(offered(), "while the options are read");
   s.options = [];
-  assert.ok(offered(), "when cockpit has no options");
+  assert.ok(offered(), "when the hub has no options");
 });
 
 test("connecting a self-hosted GitLab finds the server in a pasted page, signs in, maps each part and reads once", async () => {

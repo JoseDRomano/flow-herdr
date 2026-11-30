@@ -1,6 +1,6 @@
-// Flow settings, built around Flow's window rather than cockpit's whole config: the layout at a glance, the three looks,
+// Flow settings, built around Flow's window rather than the hub's whole config: the layout at a glance, the three looks,
 // the agents and the options Flow's screens act on, the data sources, and the doctor's checks with their fixes. Every
-// other cockpit option stays under Advanced, saved through the hub (`act options set`). It also makes the "Getting
+// other hub option stays under Advanced, saved through the hub (`act options set`). It also makes the "Getting
 // started" checklist for the empty states; a confirmed fix runs the doctor's own command or action through the hub
 // (`act doctor fix`, or `act doctor fix_all` for Fix all), never one this sends.
 
@@ -9,6 +9,7 @@ import * as base from "gpui-base";
 import { h_flex, v_flex, InputState } from "gpui-base";
 import { props, shared, setShared, openOverlay, closeOverlay, notify, run, updates } from "herdr";
 import * as hub from "./hub.js";
+import { configPath } from "./config.js";
 import { MOVE_FIRST } from "./person.js";
 import { openInEditor, editorLabel } from "./editor.js";
 import { shownLayout } from "./screens.js";
@@ -38,16 +39,16 @@ const CATEGORIES = {
   browser: "Browser for E2E tests",
 };
 /** What an agent can do, as the Agents tab says it: the report's key, its word, and a tooltip where the word needs one. */
-const CAN = [["start", "start"], ["resume", "resume"], ["fork", "fork"], ["headless", "headless"], ["driven", "driven", "cockpit can run it itself, without a terminal"]];
+const CAN = [["start", "start"], ["resume", "resume"], ["fork", "fork"], ["headless", "headless"], ["driven", "driven", "the hub can run it itself, without a terminal"]];
 
 /** The doctor's report, `--cached` for one under ten minutes old; throws when it does not run. */
 export async function loadDoctor({ cached = false } = {}) {
-  const r = await hub.cockpit(["doctor", "--json", ...(cached ? ["--cached"] : [])]);
+  const r = await hub.cli(["doctor", "--json", ...(cached ? ["--cached"] : [])]);
   let report;
   try {
     report = JSON.parse(r.stdout);
   } catch {
-    throw new Error((r.stderr || r.stdout || "cockpit doctor did not answer").trim().split("\n")[0]);
+    throw new Error((r.stderr || r.stdout || "the hub doctor did not answer").trim().split("\n")[0]);
   }
   const failing = report?.summary?.fail ?? 0;
   if (shared(FAILING) !== failing) setShared(FAILING, failing);
@@ -61,7 +62,7 @@ const CONFIRM_AFTER_MS = 400;
 const READ_MS = 10_000;
 const CHECKS_MS = 90_000;
 
-/** The tabs in order, by their number key: Flow's own, then the cockpit options it uses, then everything else. */
+/** The tabs in order, by their number key: Flow's own, then the hub options it uses, then everything else. */
 const TABS = ["flow", "look", "agents", "work", "data", "health", "advanced"];
 
 /** The wide layout's left rail: room for a section's name, its hint and a count on one line. */
@@ -75,7 +76,7 @@ const NAV = [
   { id: "work", label: "Work", icon: "workflow", hint: "Threads, prompts and apps" },
   { id: "data", label: "Data", icon: "server", hint: "GitHub, CI, GitLab and the rest" },
   { id: "health", label: "Health", icon: "shield-check", hint: "Checks, fixes and setup" },
-  { id: "advanced", label: "Advanced", icon: "sliders-horizontal", hint: "Cockpit's other options" },
+  { id: "advanced", label: "Advanced", icon: "sliders-horizontal", hint: "Other hub options" },
 ];
 
 /** The rail's groups, in the order they read, each with the tabs it holds. */
@@ -132,7 +133,7 @@ export const LAYOUT_CHOICES = [
 /** The option keys each Flow tab shows, in the order it lists them: what Flow's own screens act on. */
 const GROUPS = {
   agents: [
-    { id: "default", icon: "bot", title: "The agent cockpit starts", description: "The agent Start work, a routine or a one-off job starts when nothing else says which.", keys: ["agents.default"] },
+    { id: "default", icon: "bot", title: "The agent Flow starts", description: "The agent Start work, a routine or a one-off job starts when nothing else says which.", keys: ["agents.default"] },
     { id: "names", icon: "sparkles", title: "Names and links", description: "How agents, tabs and spaces are named, and whether their branch names carry links too.", keys: ["names", "links.fromBranch"] },
     { id: "pace", icon: "gauge", title: "The 7-day quota", description: "Where the pace tick on the usage bars stands.", keys: ["agents.pace"] },
   ],
@@ -173,10 +174,10 @@ const GROUPS = {
   ],
 };
 
-/** The options the Flow tabs above show, so Advanced can keep every other cockpit option in one place. */
+/** The options the Flow tabs above show, so Advanced can keep every other hub option in one place. */
 const PLACED = new Set(Object.values(GROUPS).flatMap((groups) => groups.flatMap((g) => g.keys)));
 
-/** A tab by the name a caller gives it; cockpit's older names still open their Flow tab. */
+/** A tab by the name a caller gives it; the hub's older names still open their Flow tab. */
 const tabOf = (name) =>
   TABS.includes(name) ? name : name === "layout" || name === "look" ? "look" : name === "options" || name === "work" ? "work" : name === "sources" || name === "data" ? "data" : name === "problems" || name === "all" || name === "health" ? "health" : null;
 
@@ -199,7 +200,7 @@ const SHEET = 900;
 export const sheetWidth = (window = viewport()) => (window?.width ? Math.max(320, Math.min(SHEET, Math.floor(window.width) - 32)) : SHEET);
 
 /**
- * Opens Flow settings: a window over the cockpit, on `tab` when given (flow, look, agents, work, data, health,
+ * Opens Flow settings: a window over Flow, on `tab` when given (flow, look, agents, work, data, health,
  * advanced). `person` when the person's click, key or palette pick opened it: what it shows counts as seen at once.
  */
 export function openSettings({ tab = null, person = false } = {}) {
@@ -566,7 +567,7 @@ export default class Settings {
     this.fields = new Map();
     this.drafts = {};
     this.field = null;
-    /** The installed cockpit's version, for the header; Flow asks nothing about what is published. */
+    /** The installed hub's version, for the header; Flow asks nothing about what is published. */
     this.version = null;
     this.editor = "your editor";
     /** The fix asked about, with the report it was shown from. */
@@ -608,13 +609,13 @@ export default class Settings {
   }
 
   /**
-   * The installed cockpit's version for the header, and the editor's name for its button. A read the window never
+   * The installed hub's version for the header, and the editor's name for its button. A read the window never
    * answers (one made while a layout switches) is given up and made again.
    */
   readVersion(cx) {
     cx.spawn(async (cx) => {
       for (let tries = 0; tries < 3 && !this.version; tries++) {
-        const install = await hub.within(cx, hub.install(), READ_MS, "the cockpit install").catch(() => null);
+        const install = await hub.within(cx, hub.install(), READ_MS, "the hub install").catch(() => null);
         this.version = install?.version ?? null;
       }
       cx.notify();
@@ -727,7 +728,7 @@ export default class Settings {
     cx.spawn(async (cx) => {
       try {
         const r = await hub.act("options", "set", [{ [o.key]: value }], cx);
-        if (r?.unknown) throw new Error("this cockpit's hub cannot save options: update it first");
+        if (r?.unknown) throw new Error("this hub cannot save options: update it first");
         if (r?.error) throw new Error(r.error);
         // The value as the hub wrote it (a time comes back as 08:05), and the field with it.
         const view = await hub.view("options").catch(() => null);
@@ -796,7 +797,7 @@ export default class Settings {
   openFile(cx) {
     cx.spawn(async (cx) => {
       try {
-        const path = this.view?.path ?? `${(await hub.install()).home}/.config/cockpit/config.json`;
+        const path = this.view?.path ?? configPath((await hub.install()).home);
         const failed = await openInEditor(path);
         if (failed) this.toasts.push(cx, "config.json did not open", { kind: "error", description: failed });
         else this.toasts.push(cx, `Opened config.json in ${this.editor}`, { kind: "info", description: path });
@@ -851,10 +852,10 @@ export default class Settings {
     cx.spawn(async (cx) => {
       try {
         if (firstCached && !this.report) {
-          this.report = await hub.within(cx, loadDoctor({ cached: true }), READ_MS, "cockpit doctor").catch(() => null);
+          this.report = await hub.within(cx, loadDoctor({ cached: true }), READ_MS, "the hub doctor").catch(() => null);
           cx.notify();
         }
-        this.report = await hub.within(cx, loadDoctor(), CHECKS_MS, "cockpit doctor");
+        this.report = await hub.within(cx, loadDoctor(), CHECKS_MS, "the hub doctor");
         this.error = null;
         this.fixing = null;
         // A question asked from another report is not this one's: it closes, and the new checks say what is left.
@@ -1067,7 +1068,7 @@ export default class Settings {
     const missing = hub.isNotInstalled(state);
     const stopped = hub.isStoppedOnPurpose(state);
     const last = connecting ? (hub.lastFailure()?.message ?? "") : hub.downReason(state);
-    const words = this.starting ? "Starting the cockpit hub…" : connecting ? "Reaching the cockpit hub…" : missing ? "Cockpit isn't set up in this Herdr" : `${hub.downWords(state)}: this window cannot reach it`;
+    const words = this.starting ? "Starting the hub…" : connecting ? "Reaching the hub…" : missing ? "The hub isn't set up in this Herdr" : `${hub.downWords(state)}: this window cannot reach it`;
     const why = stopped ? "It was stopped with cockpit hub stop, and no window starts it again until you do." : missing ? "Run cockpit app install, then open this again." : last ? `${connecting ? "The last try failed" : "Why"}: ${last}` : "";
     const startable = !connecting && !missing && !hub.remoteMachine() && !this.starting;
     return h_flex()
@@ -1089,7 +1090,7 @@ export default class Settings {
           .child(div().text_size(TEXT.sm).font_medium().text_color(k.foreground).child(words))
           .when(Boolean(why), (e) => e.child(div().whitespace_normal().text_size(TEXT.sm).text_color(k.mutedFg).child(why))),
       )
-      .when(startable, (e) => e.child(Button(`${id}-start`, { label: "Start it", size: "sm", variant: "outline", tooltip: "Start the cockpit hub", onClick: (_e, cx) => this.startHub(cx) })));
+      .when(startable, (e) => e.child(Button(`${id}-start`, { label: "Start it", size: "sm", variant: "outline", tooltip: "Start the hub", onClick: (_e, cx) => this.startHub(cx) })));
   }
 
   /** What sets an option: its switch, its choices as pills, or its field with Save once something else is typed. */
@@ -1267,7 +1268,7 @@ export default class Settings {
     ];
   }
 
-  /** GitLab's card: whether cockpit reads a GitLab server, which one and what from it, and the button that connects it. */
+  /** GitLab's card: whether the hub reads a GitLab server, which one and what from it, and the button that connects it. */
   gitlabRow(k) {
     const found = shared(GITLAB_SHARED);
     const parts = found?.sections?.map((s) => SECTIONS[s]?.toLowerCase()).filter(Boolean) ?? [];
@@ -1298,7 +1299,7 @@ export default class Settings {
   }
 
   /**
-   * The cockpit options as rows, section by section: Advanced's whole list, or with `omit` the ones no Flow tab
+   * The hub options as rows, section by section: Advanced's whole list, or with `omit` the ones no Flow tab
    * shows. `gitlab` and `file` keep the GitLab card and the list only the file holds; `description` replaces the line
    * above them. While the hub does not answer it still opens the file and connects GitLab.
    */
@@ -1319,7 +1320,7 @@ export default class Settings {
         ...(gitlab ? [this.gitlabRow(k)] : []),
       ];
     }
-    if (!this.options.length) return [...(gitlab ? [this.gitlabRow(k)] : []), div().p(24).text_size(TEXT.sm).text_color(k.mutedFg).child("This cockpit has no options to set from here: cockpit options lists them in a terminal.")];
+    if (!this.options.length) return [...(gitlab ? [this.gitlabRow(k)] : []), div().p(24).text_size(TEXT.sm).text_color(k.mutedFg).child("This hub has no options to set from here: cockpit options lists them in a terminal.")];
     const rows = down ? [div().pb(12).child(down)] : [];
     rows.push(div().pb(4).text_size(TEXT.sm).text_color(k.mutedFg).child(description ?? "Saved in ~/.config/cockpit/config.json as you change them; cockpit options lists them in a terminal."));
     if (gitlab) rows.push(this.gitlabRow(k));
@@ -1692,7 +1693,7 @@ export default class Settings {
     const all = this.options;
     const placed = all ? all.filter((o) => !PLACED.has(o.key)).length : null;
     const fresh = unseen("advanced");
-    return { text: placed === null ? "Reading options…" : `${placed} cockpit option${placed === 1 ? "" : "s"}${fresh ? ` · ${fresh} new` : ""}`, tone: null };
+    return { text: placed === null ? "Reading options…" : `${placed} hub option${placed === 1 ? "" : "s"}${fresh ? ` · ${fresh} new` : ""}`, tone: null };
   }
 
   /** The rail's foot: the window's condition, the number keys, and the two keys that switch or close. */
@@ -1945,7 +1946,7 @@ export default class Settings {
         id: "agents-roster",
         icon: "users",
         title: "On this machine",
-        description: this.report ? `${installed} installed${this.report.agents?.length > installed ? `, ${this.report.agents.length - installed} to add` : ""}. What each can do, and whether cockpit's tools reach it.` : "Reading what this machine runs…",
+        description: this.report ? `${installed} installed${this.report.agents?.length > installed ? `, ${this.report.agents.length - installed} to add` : ""}. What each can do, and whether the hub's tools reach it.` : "Reading what this machine runs…",
         action: Button("agents-add", { label: "Add machine", icon: "plus", variant: "outline", size: "sm", onClick: () => run("mod.open", { name: "machine-add" }) }),
         children: [div().px(14).pb(10).child(this.report ? this.agentsEl(k) : v_flex().gap(8).children([0, 1, 2].map((i) => Skeleton({ h: 14, w: 200 + i * 50 }))))],
       }),
@@ -1983,7 +1984,7 @@ export default class Settings {
     if (down) rows.push(div().mb(12).child(down));
     for (const group of GROUPS.work) this.pushOptionCard(rows, k, group);
     if (!this.options && !down) rows.push(v_flex().gap(10).p(24).children([0, 1, 2].map((i) => Skeleton({ h: 16, w: 260 + i * 70 }))));
-    rows.push(div().pb(4).text_size(TEXT.xs).text_color(k.dim).child("These are cockpit's options, saved in ~/.config/cockpit/config.json as you change them."));
+    rows.push(div().pb(4).text_size(TEXT.xs).text_color(k.dim).child("These are the hub's options, saved in ~/.config/cockpit/config.json as you change them."));
     return rows;
   }
 
@@ -1998,15 +1999,15 @@ export default class Settings {
     return rows;
   }
 
-  /** The Advanced tab: cockpit's other options, the ones Flow's own screens do not act on, in one honest list. */
+  /** The Advanced tab: the hub's other options, the ones Flow's own screens do not act on, in one honest list. */
   advancedEl(k) {
     const left = (this.options ?? []).filter((o) => !PLACED.has(o.key)).length;
     const rows = [
       this.settingsCard(k, {
-        id: "advanced-cockpit",
+        id: "advanced-hub",
         icon: "sliders-horizontal",
-        title: "Cockpit's other options",
-        description: `Start work, cockpit's chat and anything a later cockpit brings. Flow's own screens do not act on most of these, but cockpit still does.${left ? ` ${left} left.` : ""}`,
+        title: "Other hub options",
+        description: `Start work, the hub's chat and anything a later hub brings. Flow's own screens do not act on most of these, but the hub still does.${left ? ` ${left} left.` : ""}`,
         action: Button("advanced-open-file", { label: `Open config.json`, icon: "external", variant: "outline", size: "sm", tooltip: "~/.config/cockpit/config.json", onClick: (_e, cx) => this.openFile(cx) }),
       }),
     ];
@@ -2039,7 +2040,7 @@ export default class Settings {
             .gap(6)
             .flex_wrap()
             .children(CAN.map(([key, word, tip]) => Badge(word, a.can?.[key] ? "secondary" : "outline", { icon: a.can?.[key] ? "check" : "x", id: tip ? `agent-${a.id}-${key}` : undefined, tooltip: tip })))
-            .child(Badge(a.tools ? `cockpit's tools: ${a.tools === "plugin" ? "its plugin" : "MCP"}${a.connected === false ? ", not connected" : ""}` : "no cockpit tools", a.connected === false ? "warning" : "outline")),
+            .child(Badge(a.tools ? `hub tools: ${a.tools === "plugin" ? "its plugin" : "MCP"}${a.connected === false ? ", not connected" : ""}` : "no hub tools", a.connected === false ? "warning" : "outline")),
         )
         .child(
           div()
@@ -2070,7 +2071,7 @@ export default class Settings {
       ? this.fixing
       : r
         ? [s.fail ? `${s.fail} failing` : null, s.warn ? `${s.warn} to look at` : null, `${s.pass ?? 0} passed`, at ? `checked ${at}` : null].filter(Boolean).join(" · ")
-        : (this.error ?? "Checking every part of cockpit…");
+        : (this.error ?? "Checking every part of Flow…");
     const rows = [
       v_flex()
         .id("health-top")
@@ -2099,7 +2100,7 @@ export default class Settings {
                   icon: "play",
                   size: "sm",
                   kbd: "F",
-                  tooltip: `Run the ${fixable.length} fixes cockpit can run, after one confirm`,
+                  tooltip: `Run the ${fixable.length} fixes the hub can run, after one confirm`,
                   onClick: (_e, cx) => this.askAll(cx),
                 }),
               ),
@@ -2120,7 +2121,7 @@ export default class Settings {
           .py(6)
           .items_start()
           .child(div().pt(1).child(Icon("circle-check", { size: 15, color: statusColor(k, "pass") })))
-          .child(div().flex_1().min_w(0).text_size(TEXT.sm).text_color(k.foreground).child("This window reaches the cockpit hub")),
+          .child(div().flex_1().min_w(0).text_size(TEXT.sm).text_color(k.foreground).child("This window reaches the hub")),
       );
     }
     // Nothing needs a look only when the hub answers too.
@@ -2130,7 +2131,7 @@ export default class Settings {
 
   render(cx) {
     const k = tokens();
-    const line = this.version ? `Cockpit ${this.version}` : "Cockpit";
+    const line = this.version ? `Flow · hub ${this.version}` : "Flow";
     const narrow = (this.width ?? SHEET) < 720;
     // The sheet's own mark follows the section in front, so the header says where you are before the body does.
     const section = NAV.find((n) => n.id === this.tab) ?? NAV[0];
@@ -2193,7 +2194,7 @@ export default class Settings {
               .min_w(0)
               .gap(2)
               .child(div().text_size(TEXT.lg).font_semibold().child("Flow settings"))
-              .child(div().id("settings-version").truncate().text_size(TEXT.sm).text_color(k.mutedFg).tooltip("The cockpit hub Flow draws its data from. Flow never checks for or installs cockpit updates.").child(line)),
+              .child(div().id("settings-version").truncate().text_size(TEXT.sm).text_color(k.mutedFg).tooltip("The hub Flow draws its data from. Flow never checks for or installs hub updates.").child(line)),
           )
           .child(Button("settings-close", { icon: "x", variant: "ghost", size: "icon", tooltip: "Close  esc", onClick: () => this.dismiss() })),
       )

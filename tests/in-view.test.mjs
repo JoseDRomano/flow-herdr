@@ -1,4 +1,4 @@
-// The agent the Cockpit layout's status bar describes, its documents at the bar's right end: the agent in view, never
+// The agent the Flow layout's status bar describes, its documents at the bar's right end: the agent in view, never
 // the first agent Herdr names for its agent blocks when the tab in front runs none.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";

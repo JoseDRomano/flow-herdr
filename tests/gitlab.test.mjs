@@ -103,16 +103,16 @@ test("the hub's resolved copy follows config.json's GitLab sections and keeps th
 
 test("the dialog says what connecting replaces", () => {
   assert.deepEqual(replaces({}, ["code"]), []);
-  assert.deepEqual(replaces({}, ["code", "ci"]), ["Pipelines replace GitHub's checks as cockpit's CI source"]);
+  assert.deepEqual(replaces({}, ["code", "ci"]), ["Pipelines replace GitHub's checks as the hub's CI source"]);
   assert.deepEqual(replaces({ github: { enabled: false } }, ["ci"]), []);
   assert.deepEqual(replaces({ ci: { server: "circleci", name: "CircleCI" }, tickets: { server: "jira" } }, ["ci", "tickets"]), [
-    "Pipelines replace CircleCI as cockpit's CI source",
-    "Issues replace jira as cockpit's tickets source",
+    "Pipelines replace CircleCI as the hub's CI source",
+    "Issues replace jira as the hub's tickets source",
   ]);
   assert.deepEqual(replaces({ code: { server: SERVER_KEY } }, ["code"]), [], "reconnecting replaces nothing");
 });
 
-test("the steps run cockpit's own connector commands, one map per section", () => {
+test("the steps run the hub's own connector commands, one map per section", () => {
   const s = steps("gitlab.acme.example", ["code", "ci"]);
   assert.deepEqual(s.map((x) => x.id), ["check", "save", "login", "map:code", "map:ci", "read"]);
   assert.match(s[2].label, /Sign in to gitlab\.acme\.example in your browser/);

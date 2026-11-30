@@ -1,4 +1,4 @@
-// The cockpit sidebar, in place of Herdr's Spaces and Agents lists: the work area and the pinned apps (the config's
+// The Flow sidebar, in place of Herdr's Spaces and Agents lists: the work area and the pinned apps (the config's
 // `spaces`) with their counts, then the threads (threads.js) as cards, the parked ones as compact rows, the resolved
 // ones and the other spaces folded under them. It also posts the hub's notifications and a parked thread's check-back,
 // as Herdr toasts while the window is in front and system ones otherwise; the window's commands run in commands.js.
@@ -10,13 +10,14 @@ import * as hub from "./hub.js";
 import { followBrowser } from "./web.js";
 import { deliver } from "./notify.js";
 import { rowsOf, countsOf, agentStatus, needing, showBadge } from "./fleet.js";
-import { option } from "./config.js";
+import { option, configPath } from "./config.js";
 import { show, showWork, screens } from "./screens.js";
 import { GITLAB_ORANGE } from "./gitlab-data.js";
 import { togglePalette, openRecap, hint, keyFor, keyText, lend, askResolve } from "./commands.js";
 import { openWaitForm } from "./wait-form.js";
 import { SettingsLink, HerdrLinks } from "./doctor.js";
 import { openUsage, inkOn } from "./usage.js";
+import { follow as followProbe } from "./probe.js";
 import { THREADS, KINDS, kindOf, settle as settleThreads, split as splitThreads, unbridged, bridged, activity, ago, threadFolder, normalize as threadsOf, dropSlot, moveTo, DRAG_PX, waitOrder, dueWaits, reminded, resume as resumeThread, checkWords } from "./threads.js";
 import { BRIDGES, remember, machineWords } from "./bridge.js";
 import { focusPane } from "./termmenu.js";
@@ -110,7 +111,7 @@ export default class Sidebar {
       try {
         this.install = await hub.install();
         const { cache, home } = this.install;
-        const text = (await readTextFile(`${cache}/config.json`)) ?? (await readTextFile(`${home}/.config/cockpit/config.json`));
+        const text = (await readTextFile(`${cache}/config.json`)) ?? (await readTextFile(configPath(home)));
         const pinned = text ? JSON.parse(text).spaces : null;
         if (Array.isArray(pinned)) this.spaces = pinned.map((s) => (typeof s === "string" ? s : s.name));
       } catch {}
@@ -127,6 +128,8 @@ export default class Sidebar {
     // A parked thread's check-back sends one quiet reminder; its row keeps the alarm until it is resumed.
     cx.timer.after(5_000, (cx) => this.remindWaits(cx));
     cx.timer.every(60_000, (cx) => this.remindWaits(cx));
+    // The sidebar is in every layout: it is also where Claude's limits are read again while its sessions idle.
+    this.probe = followProbe(cx, () => this.agents.value?.quota);
   }
 
   close() {
@@ -501,7 +504,7 @@ export default class Sidebar {
     if (r.pr) parts.push(div().child(`#${r.pr.number}${r.pr.review === "APPROVED" ? " approved" : r.pr.review === "CHANGES_REQUESTED" ? " changes asked" : ""}`));
     if (r.changes?.files) parts.push(h_flex().gap(3).child(div().text_color(k.success).child(`+${r.changes.add}`)).child(div().text_color(k.destructive).child(`−${r.changes.del}`)));
     if (!parts.length && r.said) parts.push(div().min_w(0).truncate().italic().child(r.said));
-    // A session cockpit drives has no terminal: the row says so.
+    // A session the hub drives has no terminal: the row says so.
     const reads = r.paused ? "Paused · picks up when you write" : "Runs without a terminal";
     if (r.driven) parts.unshift(h_flex().min_w(0).gap(4).items_center().child(Icon("bot", { size: 11 })).child(div().min_w(0).truncate().child(reads)));
     const flash = this.flashes.of(r.terminal);
@@ -556,7 +559,7 @@ export default class Sidebar {
       .child(h_flex().gap(8).items_center().child(StageMark(`${id}-hc`, r.stage, { status: r.status })).child(AgentLogo(r, { size: 14 })).child(div().flex_1().font_semibold().child(r.title || r.address)).child(div().text_size(TEXT.xs).text_color(stageColor(r.stage)).child(stageAge(r, now))))
       .child(div().text_size(TEXT.sm).text_color(recap ? k.foreground : k.mutedFg).child(recap || (r.recap?.running ? "Recapping…" : r.said || "No recap yet: right-click › Recap.")))
       .child(h_flex().flex_wrap().gap(4).children(Chips(r, { id: `${id}-hc` })))
-      .child(div().text_size(TEXT.xs).text_color(k.dim).child(`${r.agent_name ? `${r.agent_name} · ` : ""}${r.driven ? `A session cockpit drives · ${String(r.cwd ?? "").split("/").pop()}` : `${r.space?.name ?? ""} · ${r.tab?.name ?? ""}`}${r.cost ? ` · ~$${r.cost.toFixed(2)} estimated` : ""}${r.context ? ` · context ${Math.round(r.context)}%` : ""}`));
+      .child(div().text_size(TEXT.xs).text_color(k.dim).child(`${r.agent_name ? `${r.agent_name} · ` : ""}${r.driven ? `A session the hub drives · ${String(r.cwd ?? "").split("/").pop()}` : `${r.space?.name ?? ""} · ${r.tab?.name ?? ""}`}${r.cost ? ` · ~$${r.cost.toFixed(2)} estimated` : ""}${r.context ? ` · context ${Math.round(r.context)}%` : ""}`));
     return HoverCard(`${id}-hover`, tracked, card, { width: 340, openDelay: 650 });
   }
 
@@ -604,7 +607,7 @@ export default class Sidebar {
       if (this.agents.down && !hub.isNotInstalled(why) && !hub.remoteMachine()) return [head, div().px(8).pb(8).child(HubDown("sidebar-hub-down", this, why.replace(/^error: /, ""), k))];
       const hint = state === "live" || hub.isNotInstalled(state)
         ? "No agent yet. Agents show here once they report their status."
-        : state === "connecting" ? "Connecting to the cockpit hub…" : "The runner's cockpit hub is not answering.";
+        : state === "connecting" ? "Connecting to the hub…" : "The runner's hub is not answering.";
       return [head, div().px(8).pb(8).text_size(TEXT.xs).text_color(k.dim).child(hint)];
     }
     const pinned = rest.filter((r) => this.agents.pins.includes(r.terminal));

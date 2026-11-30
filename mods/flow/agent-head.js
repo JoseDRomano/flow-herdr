@@ -33,8 +33,8 @@ async function stop(a, cx) {
 }
 
 /**
- * Stop, naming the keys the agent's row says stop its turn in its terminal: a Kbd in Cockpit, the tooltip in Cockpit
- * Chat (Button moves it there), nothing when none is measured.
+ * Stop, naming the keys the agent's row says stop its turn in its terminal: a Kbd on the button, nothing when none is
+ * measured.
  */
 export function stopButton(a, interrupt) {
   const busy = stopping.has(a.handle);

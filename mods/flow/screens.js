@@ -3,7 +3,7 @@
 
 import { run, shared, setShared, layout, focused, agents, notify } from "herdr";
 
-/** The cockpit apps the layout stacks after its own screens: [child, label, icon]. */
+/** The apps the layout stacks after its own screens: [child, label, icon]. */
 const APPS = [
   ["runbook", "Runbook", "book"],
   ["todo", "To-do", "list-todo"],
@@ -114,7 +114,7 @@ export function showWork() {
 /** A view the side panel opens on once it follows that view's terminal: `{terminal, name, at}`, for a few seconds. */
 export const PENDING_VIEW = "flow.show.pending";
 
-/** Says a session cockpit drives can't be shown: it runs without a terminal, and Flow shows agents in theirs. */
+/** Says a session the hub drives can't be shown: it runs without a terminal, and Flow shows agents in theirs. */
 export function noTerminal(title = null) {
-  notify({ title: `${title ?? "This session"} runs without a terminal`, body: "Flow shows agents in their terminals, and cockpit drives this one by itself.", level: "info", timeout: 6000 });
+  notify({ title: `${title ?? "This session"} runs without a terminal`, body: "Flow shows agents in their terminals, and the hub drives this one by itself.", level: "info", timeout: 6000 });
 }

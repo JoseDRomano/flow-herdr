@@ -33,7 +33,7 @@ export function menuFor(target) {
 export default class TerminalMenu {
   init(p) {
     const given = p ?? props() ?? {};
-    // Shown in Herdr's own popup only for the frame it takes to open cockpit's.
+    // Shown in Herdr's own popup only for the frame it takes to open Flow's.
     try {
       openMenu(menuFor(given.target));
     } finally {

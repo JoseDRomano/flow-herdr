@@ -1,6 +1,6 @@
 // The side panel's Files: the chat agent's folder as a tree, opened down to the repositories it works in, those marked
-// (one outside the folder listed above it), and every changed file coloured by its git status; a file opens in cockpit's
-// editor.
+// (one outside the folder listed above it), and every changed file coloured by its git status; a file opens in the
+// config's editor.
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, Scrollbar } from "gpui-base";

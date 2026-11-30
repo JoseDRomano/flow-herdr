@@ -1,4 +1,4 @@
-// Window commands (`herdr-app do 'cockpit.<command>'`) reach the views from any process of the user, so alone they only
+// Window commands (`herdr-app do 'flow.<command>'`) reach the views from any process of the user, so alone they only
 // navigate: what acts takes the one-time key its menu, the palette or a click minted, and nothing a command selected,
 // focused or typed is armed for the person's next key.
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ const app = new URL("../", import.meta.url);
 const folder = new URL("mods/flow/", app);
 
 // The mod loaded in a VM with Herdr's natives stubbed. Every effect a command could have is recorded: hub actions and
-// requests, cockpit CLI runs, Herdr commands run, overlays opened, shared values set. `sandbox` says what the window's
+// requests, hub CLI runs, Herdr commands run, overlays opened, shared values set. `sandbox` says what the window's
 // own environment holds (person.js's testKeys).
 async function fixture({ layout = "flow", shown = "home", sandbox = false, focusedPane = { terminal: "t3", agent: "t3" }, spacesList = [] } = {}) {
   const acts = [], requests = [], clis = [], calls = [], notices = [], overlays = [], urls = [], sets = [];
@@ -38,7 +38,7 @@ async function fixture({ layout = "flow", shown = "home", sandbox = false, focus
     "./hub.js": {
       act: async (app, action, args) => (acts.push({ app, action, args }), { note: "ok", error: null }),
       request: async (op, body) => (requests.push({ op, ...body }), { note: "ok" }),
-      cockpit: async (args) => (clis.push(args), { code: 0, stdout: "", stderr: "" }),
+      cli: async (args) => (clis.push(args), { code: 0, stdout: "", stderr: "" }),
       view: async () => null, openUrl: async (url) => urls.push(url), install: async () => ({}), sleep: async () => {},
       subscribe: () => ({ stop() {} }), remoteMachine: () => null, isUnconfirmed: () => false, fetchDetails: async () => ({}), events: async () => [],
     },
@@ -142,7 +142,7 @@ test("a toast's target, a button's included, only ever navigates: a PR's page, e
       ["focus", "inbox:ENG-1"], ["focus", "routine:sweep"], ["focus", "inbox:ENG-2"], ["focus", "resume"],
     ], "rows, never `cockpit focus act:…`; resume stays, as `cockpit focus resume` does");
     assert.equal(acts.length, 0);
-    assert.equal(overlays.length, openedBefore, "Flow follows no cockpit update, so its old update target opens nothing");
+    assert.equal(overlays.length, openedBefore, "Flow follows no hub update, so its old update target opens nothing");
   }
 });
 
@@ -615,7 +615,7 @@ const SHAPES = {
   "thread:confirm|*": ["thread:confirm|s1", "nav"], "thread:resolve|*": ["thread:resolve|s1", "act"], "thread:forget|*": ["thread:forget|*", "act"]
 };
 
-/** The command shapes the mod's sources register: menu items, `run("cockpit.…")`, the catalogue, keys.json, the runner. */
+/** The command shapes the mod's sources register: menu items, `run("flow.…")`, the catalogue, keys.json, the runner. */
 async function registered(mod) {
   const shapes = new Set();
   const shape = (s) => s.replace(/\$\{[^}]*\}/g, "*").replace(/\*\*+/g, "*");
@@ -699,7 +699,7 @@ function effects(f, since) {
   const out = [...f.effects.slice(since.effects)];
   out.push(...f.acts.slice(since.acts).map((a) => `act ${a.app} ${a.action}`));
   out.push(...f.requests.slice(since.requests).map((r) => `request ${r.app} ${r.action}`));
-  out.push(...f.clis.slice(since.clis).filter((a) => !(a[0] === "focus" && a.length === 2 && !/^(herdr-app:)?act:/.test(a[1]))).map((a) => `cockpit ${a.join(" ")}`));
+  out.push(...f.clis.slice(since.clis).filter((a) => !(a[0] === "focus" && a.length === 2 && !/^(herdr-app:)?act:/.test(a[1]))).map((a) => `hub ${a.join(" ")}`));
   out.push(...f.calls.slice(since.calls).filter(([name]) => !NAV_RUNS.has(name) && !(name.startsWith("flow.") && !/~[0-9a-f]{32}$/.test(name))).map(([name]) => `run ${name}`));
   out.push(...f.sets.slice(since.sets).filter((k) => k === "review.to" || k === "flow.queue.for" || k === "flow.spaces.groups" || k === "flow.threads").map((k) => `shared ${k}`));
   return out;
@@ -898,7 +898,7 @@ test("moved to after a hub focus, the row's own key acts", async () => {
   assert.equal(v.pointed, false, "the person's own jump (the palette's Go to, a click) points at nothing");
 });
 
-test("a notification a client sent is drawn plain: never cockpit's icon nor the success its words claim", async () => {
+test("a notification a client sent is drawn plain: never Flow's icon nor the success its words claim", async () => {
   const { mod, notices } = await fixture();
   const { cx } = context();
   mod.deliver({ title: "✅ Tests passed", body: "api#9", action: "inbox:ENG-412" }, {}, cx);
@@ -907,7 +907,7 @@ test("a notification a client sent is drawn plain: never cockpit's icon nor the 
   assert.equal(own.level, "success");
   assert.equal(own.icon, "mods/flow/flow.svg");
   assert.equal(forged.level, "info", "no success colour");
-  assert.equal(forged.icon, undefined, "no cockpit icon");
+  assert.equal(forged.icon, undefined, "no Flow icon");
   assert.equal(forged.title, "From an agent's tools (app:t3): ✅ Tests passed");
   assert.deepEqual(forged.action, { name: "flow.target:inbox:ENG-412" }, "its click still only brings the row into view");
 });

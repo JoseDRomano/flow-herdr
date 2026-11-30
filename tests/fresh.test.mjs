@@ -41,7 +41,7 @@ test("the other failures and the never-read source", () => {
 test("a token from the environment is said as it is, not offered as a sign-in", () => {
   const said = "cockpit reads GitHub with GH_TOKEN: replace that token where it is set, then refresh";
   const c = chip({ source: "github", label: "GitHub", at: NOW - MIN, every: MIN, error: { kind: "auth", message: "HTTP 401", since: NOW - MIN }, login: said }, NOW, opts);
-  assert.deepEqual([c.action.kind, c.action.label, c.action.key], ["refresh", "Cockpit reads GitHub with GH_TOKEN: replace that token where it is set, then refresh", "R"]);
+  assert.deepEqual([c.action.kind, c.action.label, c.action.key], ["refresh", "The hub reads GitHub with GH_TOKEN: replace that token where it is set, then refresh", "R"]);
 });
 
 test("stale means well past the next read, and recovery is quiet again", () => {

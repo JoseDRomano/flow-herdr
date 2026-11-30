@@ -2,7 +2,7 @@
 // rows) turned into the board's columns and cards, and the arguments of the calls that change it. No imports, so the
 // view, the sidebar and the tests share them.
 
-/** Notion's hosted MCP server, reached through `cockpit connector call` with cockpit's own login. */
+/** Notion's hosted MCP server, reached through `cockpit connector call` with the hub's own login. */
 export const SERVER = "https://mcp.notion.com/mcp";
 
 /** Shared-state keys: the board the person picked, and the last read of it. */
@@ -267,9 +267,9 @@ export function createArgs(source, shape, title, column) {
 export function failure(text) {
   const t = String(text ?? "").trim();
   if (/stored login unreadable/i.test(t)) {
-    return { login: true, unreadable: true, message: "cockpit can't read its saved Notion login: it holds a character outside plain ASCII (often an emoji workspace icon)." };
+    return { login: true, unreadable: true, message: "The hub can't read its saved Notion login: it holds a character outside plain ASCII (often an emoji workspace icon)." };
   }
-  if (/connector login|auth required|unauthori[sz]ed|invalid_grant|401/i.test(t)) return { login: true, message: "cockpit isn't signed in to Notion." };
+  if (/connector login|auth required|unauthori[sz]ed|invalid_grant|401/i.test(t)) return { login: true, message: "The hub isn't signed in to Notion." };
   if (/object_not_found|could not find|not found/i.test(t)) return { login: false, message: "Notion can't find that board, or your login can't see it." };
   return { login: false, message: t.split("\n")[0].slice(0, 240) || "Notion did not answer." };
 }

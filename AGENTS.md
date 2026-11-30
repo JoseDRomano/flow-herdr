@@ -2,16 +2,16 @@
 
 Flow is a Herdr app layout: `layouts/flow*.json`, one mod in `mods/flow/` (plain ES modules on Herdr's `gpui-kit`, no
 build step), `themes/flow*.json` and `keys.json`. The mod is ported from cockpit's (`quaresc/cockpit`, `app/`) and
-draws the data of cockpit's hub, which stays installed and is never part of this repo. Herdr's own guide to layouts
-and mods is `AGENTS.md` in the Herdr app home (`~/.config/herdr-app/AGENTS.md`); read it, don't edit it.
+draws the data of the hub, which stays installed and is never part of this repo. Herdr's own guide to layouts and mods
+is `AGENTS.md` in the Herdr app home (`~/.config/herdr-app/AGENTS.md`); read it, don't edit it.
 
 ## Names
 
 Everything of Flow's is called `flow`: the mod (`"mod": "flow"`), the layout (`flow`), commands
-(`flow.go:inbox`), shared keys (`flow.panel.open`), key contexts (`FlowPalette`), element ids, `data/flow/`. What
-stays `cockpit` is cockpit's: the `cockpit` binary (`hub.cockpit([...])`), `cockpit.json`, `~/.config/cockpit`,
-`~/.cache/cockpit`, the hub's views and acts, and cockpit's install instructions. Never name cockpit's mod or layouts
-from Flow: they are another install's.
+(`flow.go:inbox`), shared keys (`flow.panel.open`), key contexts (`FlowPalette`), element ids, `data/flow/`. Flow's
+own screens say Flow or "the hub"; the cockpit names stay inside one adapter: the `cockpit` binary (`hub.cli([...])`),
+`cockpit.json`, `~/.config/cockpit`, `~/.cache/cockpit`, its env vars, the hub's views and acts, and cockpit's real
+install commands and paths. Never name cockpit's mod or layouts from Flow: they are another install's.
 
 ## Never touch the person's live setup
 

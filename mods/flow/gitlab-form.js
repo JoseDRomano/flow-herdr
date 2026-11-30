@@ -1,12 +1,13 @@
 // Connect GitLab: a dialog that asks whether the person uses GitLab.com or a self-hosted server (and its address), and
-// what Flow shows from it, then connects cockpit to that server's MCP server step by step: it checks the server
-// answers, saves it in cockpit's config.json, signs in in the browser, has an agent map GitLab's tools for each part,
+// what Flow shows from it, then connects the hub to that server's MCP server step by step: it checks the server
+// answers, saves it in the hub's config.json, signs in in the browser, has an agent map GitLab's tools for each part,
 // and reads the person's merge requests once. Connected, it also disconnects. Enter connects, Esc closes.
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState } from "gpui-base";
 import { props, closeOverlay, openOverlay, exec, readTextFile, writeTextFile, setShared, notify } from "herdr";
 import * as hub from "./hub.js";
+import { configPath } from "./config.js";
 import { tokens, TEXT, RADIUS, Button, TextField, Pills, Spinner, Icon, Checkbox } from "./ui.js";
 import {
   GITLAB_COM, SECTIONS, candidates, baseOf, mcpUrl, hostOf, probeArgs, verdict, statusOf, parseConfig, configText,
@@ -33,8 +34,8 @@ export function openGitlabForm() {
 /** config.json and the hub's resolved copy of it, where this install keeps them; a remote desk has none to change. */
 async function paths() {
   const { home, cache, machine } = await hub.install();
-  if (machine) throw new Error("This window shows a cockpit on another machine: connect GitLab on the machine cockpit runs on.");
-  return { config: `${home}/.config/cockpit/config.json`, copy: cache ? `${cache}/config.json` : null };
+  if (machine) throw new Error("This window shows a hub on another machine: connect GitLab on the machine the hub runs on.");
+  return { config: configPath(home), copy: cache ? `${cache}/config.json` : null };
 }
 
 /** Rewrites a JSON file through `change`, reading it again right before so an edit made meanwhile is kept. */
@@ -204,7 +205,7 @@ export default class GitlabForm {
       return null;
     }
     const kind = id.startsWith("map:") ? "map" : id;
-    const r = await hub.cockpit(stepArgs(id), { timeout: LONG_MS[kind] });
+    const r = await hub.cli(stepArgs(id), { timeout: LONG_MS[kind] });
     if (r.code !== 0) throw new Error(failure(r));
     if (kind === "map") {
       await syncCopy();
@@ -242,7 +243,7 @@ export default class GitlabForm {
     throw new Error(last?.next ? `${last.error} Use the address you open GitLab at, such as https://gitlab.acme.example.` : last?.error ?? "No GitLab server found");
   }
 
-  /** Takes GitLab out of cockpit: its sections and server in config.json and the resolved copy, and its sign-in. */
+  /** Takes GitLab out of the hub: its sections and server in config.json and the resolved copy, and its sign-in. */
   disconnect(cx) {
     const base = this.current?.base;
     if (!base || this.phase !== "form" || this.busy) return;
@@ -254,7 +255,7 @@ export default class GitlabForm {
         const { config } = await paths();
         await rewrite(config, withoutGitlab);
         await syncCopy();
-        await hub.cockpit(["connector", "logout", mcpUrl(base)]).catch(() => null);
+        await hub.cli(["connector", "logout", mcpUrl(base)]).catch(() => null);
         await readGitlab();
         notify({ title: `Disconnected from ${hostOf(base)}`, body: "Flow no longer reads GitLab.", level: "info", timeout: 6000 });
         this.close();
@@ -357,7 +358,7 @@ export default class GitlabForm {
         div()
           .text_size(TEXT.xs)
           .text_color(k.dim)
-          .child("You sign in in your browser, so Flow reads GitLab as the account you are signed in to there. Then an agent maps GitLab's tools for cockpit, a minute or two for each part. Saved in ~/.config/cockpit/config.json."),
+          .child("You sign in in your browser, so Flow reads GitLab as the account you are signed in to there. Then an agent maps GitLab's tools for the hub, a minute or two for each part. Saved in ~/.config/cockpit/config.json."),
       );
   }
 
@@ -383,7 +384,7 @@ export default class GitlabForm {
                 .child(div().text_size(TEXT.sm).text_color(this.states[s.id] ? k.foreground : k.mutedFg).child(s.label))
                 .when(Boolean(this.notes[s.id]), (e) => e.child(div().text_size(TEXT.xs).text_color(k.dim).child(this.notes[s.id])))
                 .when(s.id === "login" && this.states[s.id] === "running", (e) =>
-                  e.child(div().text_size(TEXT.xs).text_color(k.dim).child("Your browser opened GitLab's sign-in page: allow cockpit there, then come back.")),
+                  e.child(div().text_size(TEXT.xs).text_color(k.dim).child("Your browser opened GitLab's sign-in page: allow the hub there, then come back.")),
                 ),
             ),
         ),
@@ -395,7 +396,7 @@ export default class GitlabForm {
             .text_size(TEXT.sm)
             .font_medium()
             .text_color(k.success)
-            .child(`Connected to ${hostOf(this.base)}. cockpit's hub reads GitLab from now on.`),
+            .child(`Connected to ${hostOf(this.base)}. The hub reads GitLab from now on.`),
         ),
       );
   }

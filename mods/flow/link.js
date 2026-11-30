@@ -1,4 +1,4 @@
-// The cockpit mod's terminal link handler (Herdr 0.1.17): a Cmd-click on a web link in a terminal opens in the person's
+// Flow's terminal link handler, ported from cockpit's mod (Herdr 0.1.17): a Cmd-click on a web link in a terminal opens in the person's
 // browser, Herdr's own way, unless `links.open` is "side": then in the side browser beside that terminal.
 
 import { appHome, exec } from "herdr";
@@ -14,7 +14,9 @@ export function routeOf(click, config, install) {
 /** `cockpit browse <url>` for the clicked terminal, on the install's HOME and driving this window. */
 export function browseArgs(click, install, home = appHome()) {
   const vars = Object.entries(install.env ?? {}).map(([k, v]) => `${k}=${v}`);
-  return [`HOME=${install.home}`, `HERDR_APP_HOME=${home}`, "COCKPIT_FRONTEND=app", `HC_TERMINAL_ID=${click.source.terminal}`, ...vars, install.bin, "browse", click.link.url];
+  // The env var the hub's binary reads to know it drives Herdr; it stays cockpit's.
+  const frontend = "COCKPIT_FRONTEND";
+  return [`HOME=${install.home}`, `HERDR_APP_HOME=${home}`, `${frontend}=app`, `HC_TERMINAL_ID=${click.source.terminal}`, ...vars, install.bin, "browse", click.link.url];
 }
 
 export async function handleLink(click) {

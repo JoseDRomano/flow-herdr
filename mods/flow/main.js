@@ -50,7 +50,7 @@ import { unkey, testKeys } from "./person.js";
 
 const VIEWS = { code: Code, reader: Reader, monitor: Monitor, "monitor-window": MonitorWindow, routines: Routines, mail: Mail, show: Show, review: Review, files: Files, changes: Changes, recap: Recap, home: Home, status: Status, bell: Bell, activity: Activity, "agent-head": AgentHead, queue: Queue, runbook: Runbook, meetings: Meetings, todo: Todo, sidebar: Sidebar, palette: Palette, menu: Menu, kit: Kit, pane: PaneHeader, settings: Settings, diagnostics: Settings, usage: Usage, start: Start, web: Web, "folder-name": FolderName, "machine-form": MachineForm, "gitlab-form": GitlabForm, gitlab: GitlabPage, notion: Notion, machines: Machines, "thread-form": ThreadForm, "wait-form": WaitForm, "terminal-menu": TerminalMenu, tabs: TabBar, brand: Brand };
 
-export default class Cockpit extends View {
+export default class Flow extends View {
   init(p, cx) {
     const given = p ?? props() ?? {};
     // A layout's `terminal_menu` opens the mod with `{tab: "pane", target}` and no app: that is the terminal's menu.

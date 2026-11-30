@@ -1,4 +1,4 @@
-// GitLab's own data for the GitLab screen: the calls it makes to GitLab's MCP server through cockpit's connector, and the
+// GitLab's own data for the GitLab screen: the calls it makes to GitLab's MCP server through the hub's connector, and the
 // rows it makes of each answer. `run(tool, args)` is the caller's call to the server; nothing here has side effects.
 
 import { SERVER_KEY } from "./gitlab.js";
@@ -29,7 +29,7 @@ export const TABS = [
   { id: "projects", label: "Projects", icon: "folder", key: "5" },
 ];
 
-/** cockpit's command line that calls one tool of GitLab's MCP server. */
+/** The hub's command line that calls one tool of GitLab's MCP server. */
 export const callArgs = (tool, args = {}) => ["connector", "call", SERVER_KEY, tool, JSON.stringify(args)];
 
 /** GitLab's brand orange, for its tanuki wherever the screen names it. */

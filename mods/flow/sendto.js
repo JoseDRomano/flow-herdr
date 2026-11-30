@@ -1,4 +1,4 @@
-// Who a review goes to: the agents working in the reviewed repository (sessions cockpit drives among them), the one the
+// Who a review goes to: the agents working in the reviewed repository (sessions the hub drives among them), the one the
 // panel follows by default, the person's choice kept per repository, or a new agent Start work opens there on the review.
 
 /**

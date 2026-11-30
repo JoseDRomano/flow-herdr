@@ -1,5 +1,5 @@
 // A text a run or a session wrote, read as a page: its Markdown rendered (headings, lists, code, links), selectable,
-// copied in one click. Opened as a window over the cockpit with `openReader({ path | text, title, meta })`.
+// copied in one click. Opened as a window over Flow with `openReader({ path | text, title, meta })`.
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";

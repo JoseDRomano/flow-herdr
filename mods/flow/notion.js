@@ -1,5 +1,5 @@
 // The Notion screen: the person's pages, search results and their kanban boards, read and moved through Notion's hosted
-// MCP server with cockpit's connector. It draws a page's content and its own inline databases as boards, and moves or
+// MCP server with the hub's connector. It draws a page's content and its own inline databases as boards, and moves or
 // adds cards; pages themselves stay read-only here. Keys: j k to move, ⏎ to open in Notion, / to search, s for the page
 // list, p to pin, r to read again.
 
@@ -106,11 +106,11 @@ export default class Notion {
   async call(tool, args = {}) {
     let r;
     try {
-      r = await hub.cockpit(callArgs(tool, args), { timeout: 90_000 });
+      r = await hub.cli(callArgs(tool, args), { timeout: 90_000 });
     } catch (e) {
       const message = String(e?.message ?? e);
-      const remote = /read-only|remote cockpit|another machine/i.test(message);
-      const error = new Error(remote ? "This window shows a cockpit on another machine: connect Notion there." : message);
+      const remote = /read-only|remote hub|another machine/i.test(message);
+      const error = new Error(remote ? "This window shows a hub on another machine: connect Notion there." : message);
       error.remote = remote;
       throw error;
     }
@@ -653,7 +653,7 @@ export default class Notion {
     });
   }
 
-  /** Signs in through cockpit, in the browser, then reads the lists again. */
+  /** Signs in through the hub, in the browser, then reads the lists again. */
   signIn(cx) {
     if (this.signing) return;
     this.signing = true;
@@ -661,7 +661,7 @@ export default class Notion {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const r = await hub.cockpit(loginArgs, { timeout: 300_000 });
+        const r = await hub.cli(loginArgs, { timeout: 300_000 });
         if (!r || r.code !== 0) throw new Error(errorOf(r).message);
         this.signing = false;
         this.status = "loading";
@@ -1314,7 +1314,7 @@ export default class Notion {
         Empty({
           icon: "notion",
           title: "Notion needs a sign-in",
-          description: "Flow reads Notion through cockpit's connector. Sign in with the Notion account whose pages and databases you want here.",
+          description: "Flow reads Notion through the hub's connector. Sign in with the Notion account whose pages and databases you want here.",
           action,
         }),
       )

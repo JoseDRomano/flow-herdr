@@ -9,12 +9,12 @@ and Daylight, each in light and dark.
 
 Flow's mod is ported from the Herdr app mod of [cockpit](https://github.com/quaresc/cockpit) by quaresc (MIT). Flow
 has its own names (the `flow` mod, the `flow` layout, `flow.*` commands), so it installs **beside**
-cockpit's layout and a cockpit update never overwrites it.
+the hub's own layout and mod, and a hub update never overwrites it.
 
 ## What it needs
 
-Flow draws what cockpit's hub knows: agents, PRs, CI, tickets, runbooks, meetings and mail. Install cockpit first and
-keep it installed:
+Flow draws what the hub knows: agents, PRs, CI, tickets, runbooks, meetings and mail. Install the hub first and keep it
+installed:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/quaresc/cockpit/main/install.sh | sh
@@ -22,7 +22,7 @@ cockpit setup
 ```
 
 In Claude Code, `/plugin install cockpit --marketplace quaresc/cockpit` then `/cockpit:setup` does the same. Without
-cockpit, Flow's Home shows how to install it. You also need macOS (Linux should work but is untested), the Herdr app and
+the hub, Flow's Home shows how to install it. You also need macOS (Linux should work but is untested), the Herdr app and
 `jq`.
 
 ## Install
@@ -39,7 +39,7 @@ The installer links this checkout's `layouts/flow*`, `mods/flow/` and `themes/fl
 yours. `--copy` copies the files instead of linking them, and `--switch` shows the Flow layout once it's installed.
 `⌘⇧L` switches layouts at any time.
 
-`sh scripts/install.sh --uninstall` removes Flow's files and key sections and leaves cockpit's own alone.
+`sh scripts/install.sh --uninstall` removes Flow's files and key sections and leaves the hub's own alone.
 
 ## Layouts
 
@@ -71,16 +71,16 @@ Flow comes as three layouts with the same blocks and keys, each opening in its o
 ## Settings
 
 **Flow settings** (from the palette, or the entry at the foot of the sidebar) is built around Flow's window, not
-cockpit's whole config:
+the hub's whole config:
 
 - **Flow**: a drawing of the window, what is open, what needs you, and the keys worth knowing.
 - **Look**: Flow, Mist and Daylight, each in light and dark, with its own colours and a switch.
 - **Agents**: who new work starts, how agents are named, the 7-day pace, and the agents this machine runs.
 - **Work**: threads, queued prompts and CI, notifications, briefs and recaps, and the apps and browser beside an agent.
 - **Data**: GitLab, GitHub and CI, how often each source is read, and the connectors only `config.json` holds.
-- **Health**: cockpit's checks, the fixes it can run, and the getting-started list.
-- **Advanced**: the cockpit options Flow's own screens do not act on (Start work, cockpit Chat, and anything a later
-  cockpit brings), still saved in `~/.config/cockpit/config.json` as you change them.
+- **Health**: the hub's checks, the fixes it can run, and the getting-started list.
+- **Advanced**: the hub options Flow's own screens do not act on (Start work, the hub's chat, and anything a later hub
+  brings), still saved in `~/.config/cockpit/config.json` as you change them.
 
 Every option is in exactly one tab. The rail groups the tabs, says what the open one is doing under its name, counts
 what needs a look or is new, and keeps the window's health and the 1–7 keys at its foot.
@@ -178,7 +178,7 @@ instead.
 
 ## GitLab
 
-**Connect GitLab**, in Flow settings → Data or the palette, points cockpit's hub at GitLab.com or your company's own
+**Connect GitLab**, in Flow settings → Data or the palette, points the hub at GitLab.com or your company's own
 server. Pick the kind, give a self-hosted server's address (a page of it pasted whole works too), and choose what to
 read: merge requests (always), pipelines and issues. Flow then:
 
@@ -191,7 +191,7 @@ read: merge requests (always), pipelines and issues. Flow then:
    or two each, since the tools differ between GitLab versions;
 5. reads your open merge requests once to show it works.
 
-Pipelines replace GitHub's checks as cockpit's CI source, and issues replace your tickets connector; the dialog says so
+Pipelines replace GitHub's checks as the hub's CI source, and issues replace your tickets connector; the dialog says so
 before you connect. **Manage** in the same card connects again or disconnects.
 
 The **GitLab screen** (`⌘⌥1`, **GitLab** in the palette, or its tanuki in the sidebar's app strip) reads that server
@@ -206,7 +206,7 @@ merges, retries or comments.
 ## Notion
 
 The **Notion screen** (`⌘⌥2`, **Notion** in the palette, or its mark in the sidebar's app strip) reads Notion through
-cockpit's connector and Notion's hosted MCP server (`https://mcp.notion.com/mcp`), as the Notion account cockpit is
+the hub's connector and Notion's hosted MCP server (`https://mcp.notion.com/mcp`), as the Notion account the hub is
 signed in with. It lists your pinned pages and databases, favourites and recent pages, searches the workspace, and
 draws a page whole: its icon and title, its properties, and its content as Notion writes it — headings, lists and
 to-dos, callouts, toggles, tables, code, columns, media and the pages it links to. A link to another Notion page opens
@@ -222,17 +222,17 @@ hides and shows the page list — Flow remembers the choice — `r` reads again,
 cards are the only writes: page content and properties stay read-only here.
 
 Sign in the first time from the screen's **Sign in to Notion** button, or with
-`cockpit connector login https://mcp.notion.com/mcp`: cockpit keeps the login, so the screen and your agents share it.
+`cockpit connector login https://mcp.notion.com/mcp`: the hub keeps the login, so the screen and your agents share it.
 Only workspace members can connect, and the screen shows what that account can see.
 
-## What stays cockpit's
+## What stays the hub's
 
-- The **hub and the `cockpit` binary**. Flow reads `cockpit.json` in the Herdr home to find them, runs `cockpit`
-  commands (doctor, notify, hub start) and shows the installed cockpit's version in its settings. It never checks
-  for or installs cockpit updates: run `cockpit update` yourself when you want one.
-- What the **hub drives in the window by itself** still names cockpit's mod and layout. `cockpit focus <app>` from a
-  shell switches the window to cockpit's layout. An agent's `show` tool opens its pane with cockpit's mod. A Start
-  work that opens a chat runs cockpit's command. Notification clicks don't do any of this: Flow shows the row itself.
+- The **hub and its `cockpit` binary**. Flow reads `cockpit.json` in the Herdr home to find them, runs `cockpit`
+  commands (doctor, notify, hub start) and shows the installed hub's version in its settings. It never checks for or
+  installs hub updates: run `cockpit update` yourself when you want one.
+- What the **hub drives in the window by itself** still names the hub's mod and layout. `cockpit focus <app>` from a
+  shell switches the window to the hub's layout. An agent's `show` tool opens its pane with the hub's mod. A Start
+  work that opens a chat runs the hub's command. Notification clicks don't do any of this: Flow shows the row itself.
 
 ## Develop
 
@@ -243,7 +243,7 @@ shellcheck -S warning scripts/*.sh
 python3 scripts/preview.py                                 # layouts/flow.svg and the Look tab's pictures
 ```
 
-`scripts/sandbox.sh` opens a separate Herdr window on cockpit's acme demo world with Flow in it. It needs a cockpit
+`scripts/sandbox.sh` opens a separate Herdr window on the hub's acme demo world with Flow in it. It needs a cockpit
 checkout beside this one (`COCKPIT_REPO`, default `../cockpit-herdr`) for the demo data, and the installed `cockpit`
 binary for the hub (`COCKPIT_BIN`). See the top of the script for its commands. `AGENTS.md` has the rules for working
 on Flow.

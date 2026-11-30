@@ -151,7 +151,7 @@ async function viewFiles() {
 const HIDEABLE = new Set(["sidebar"]);
 
 /**
- * The cockpit views a layout shows, one per block that holds one (floating blocks too). A hidden copy takes no
+ * The Flow views a layout shows, one per block that holds one (floating blocks too). A hidden copy takes no
  * commands, so views a key can hide are left out unless `all`.
  */
 function appsOf(node, out = [], all = false) {
@@ -416,7 +416,7 @@ const JUMPS = [
   { terminal: "app:t41", address: "t41", title: "Enforce daily quotas", status: "blocked", stage: "needs_you", waiting: true, driven: false, help: "needs you" },
 ];
 
-test("the palette leaves out a session cockpit drives, and a jump to an agent marks it seen", async () => {
+test("the palette leaves out a session the hub drives, and a jump to an agent marks it seen", async () => {
   const flow = await fixture({ layout: "flow" });
   const entries = palette(flow.mod, JUMPS).entries();
   assert.ok(!entries.some((e) => e.id === "agent:claude:1793611000000"), "it has no terminal to go to");
@@ -491,7 +491,7 @@ test("a keys.json value written as a number reaches Herdr as one", async () => {
   assert.deepEqual(plain(calls), [["tab.select", { index: 1 }], ["pane.split", { direction: "right" }]]);
 });
 
-test("every node of a cockpit layout has an id of its own, so Herdr finds the one a drag or a command names", async () => {
+test("every node of a Flow layout has an id of its own, so Herdr finds the one a drag or a command names", async () => {
   for (const name of ["flow"]) {
     const ids = [];
     const walk = (node) => {

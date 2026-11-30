@@ -1,4 +1,4 @@
-// The window's commands for both cockpit layouts: what keys.json binds, what the palette lists and what the keys sheet
+// The window's commands in every Flow layout: what keys.json binds, what the palette lists and what the keys sheet
 // shows. The one copy the layout always shows runs them: the status bar.
 
 import { run, shared, setShared, keys, commands, focused, openOverlay, spaces, panes, notify, terminals } from "herdr";
@@ -61,20 +61,20 @@ export function hint(label, action) {
 // ---------------------------------------------------------------------------------------------------------------------
 // What the commands are called
 
-/** A command of cockpit's besides its screens: what the palette and the keys sheet call it, and where it works. */
+/** A command of Flow's besides its screens: what the palette and the keys sheet call it, and where it works. */
 const entry = (command, title, icon, group, words, more = {}) => ({ command, title, icon, group, words, ...more });
 
-/** cockpit's commands besides its screens. `layouts` names the layouts where a view handles one (the queue drawer). */
+/** Flow's commands besides its screens. `layouts` names the layouts where a view handles one (the queue drawer). */
 export const CATALOGUE = [
   entry("flow.palette", "Search or run a command", "search", "Window", "palette find"),
   entry("flow.keys", "Keys", "keyboard", "Window", "shortcuts keybindings help sheet"),
-  entry("flow.settings", "Flow settings", "sliders-horizontal", "Window", "options preferences config version cockpit switch toggle"),
+  entry("flow.settings", "Flow settings", "sliders-horizontal", "Window", "options preferences config version cockpit hub switch toggle"),
   entry("flow.settings:health", "Flow settings: Health", "shield-check", "Window", "doctor diagnostics checks report setup getting started hub fix"),
   entry("flow.settings:agents", "Flow settings: Agents", "bot", "Window", "installed providers can start resume fork tools name quota"),
   entry("flow.settings:layout", "Flow settings: Look", "palette", "Window", "layout flow mist daylight look switch screenshot theme"),
   entry("flow.settings:work", "Flow settings: Work", "workflow", "Window", "threads queue notifications briefs recap apps browser prompts"),
   entry("flow.settings:data", "Flow settings: Data", "server", "Window", "github ci gitlab sources refresh mail calendar tickets connectors"),
-  entry("flow.settings:advanced", "Flow settings: Advanced", "sliders-horizontal", "Window", "cockpit start work chat every option config json"),
+  entry("flow.settings:advanced", "Flow settings: Advanced", "sliders-horizontal", "Window", "cockpit hub start work chat every option config json"),
   entry("flow.gitlab", "Connect GitLab", "git-merge", "Window", "gitlab self-hosted merge requests mr pipelines issues connect sign in server"),
   entry("flow.next-waiting", "Next agent waiting for you", "bell", "Agents", "needs you question jump"),
   entry("flow.next:blocked", "Next blocked agent", "circle-dot", "Agents", "needs you"),
@@ -188,7 +188,7 @@ export function describe(action, layout = layoutName()) {
 }
 
 /**
- * The keys sheet of a layout: its bindings grouped, Herdr's global ones it keeps last, cockpit's in the order of its
+ * The keys sheet of a layout: its bindings grouped, Herdr's global ones it keeps last, Flow's in the order of its
  * screens and commands whatever order keys() gives. [{title, rows: [{keys, action, title, group, icon}]}].
  */
 export function sheet(layout = layoutName(), bound = keys(), section = shownLayout()) {
@@ -209,7 +209,7 @@ export function sheet(layout = layoutName(), bound = keys(), section = shownLayo
 /** keys.json's value for an argument: a number when it is written as one (`tab.select:1`). */
 const argValue = (value) => (/^-?\d+$/.test(value) ? Number(value) : value);
 
-/** Runs a keys.json action: a cockpit command, or Herdr's `name:value` with the value as its first argument. */
+/** Runs a keys.json action: a Flow command, or Herdr's `name:value` with the value as its first argument. */
 export function runAction(action) {
   if (action.startsWith("flow.")) return run(action);
   const [name, value] = splitAction(action);
@@ -225,7 +225,7 @@ export function runAction(action) {
 export const PANELS = { show: "show", review: "review", runbook: "runbook-panel", files: "files", changes: "changes" };
 
 /**
- * The panel a name shows: cockpit's Files and Changes, which follow the projects the agent works in, where the layout
+ * The panel a name shows: the hub's Files and Changes, which follow the projects the agent works in, where the layout
  * has them and `chat.projectPanels` is on, else Herdr's.
  */
 export function panelChild(name, tree) {
@@ -370,7 +370,7 @@ export function nextOf(list, stage, here, reachable = () => true) {
   return { agent: null, passed };
 }
 
-/** Whether an agent can be brought up here: a terminal must be running, and a session cockpit drives has none. */
+/** Whether an agent can be brought up here: a terminal must be running, and a session the hub drives has none. */
 function reachableNow() {
   let live = null;
   try {
@@ -387,7 +387,7 @@ let jumped = null;
 const current = (list) => agentInView(list);
 
 /**
- * Brings the next agent at a stage into view. An agent with no running terminal is passed (a session cockpit drives has
+ * Brings the next agent at a stage into view. An agent with no running terminal is passed (a session the hub drives has
  * none), and so is one the last press could not bring up, and the person is told.
  */
 const next = (stage) => (_arg, cx, ctx) =>

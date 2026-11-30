@@ -8,16 +8,19 @@ import { MR_URL } from "./gitlab.js";
 
 const LEVEL = { "🔴": "error", "❌": "error", "⚠️": "warning", "✅": "success", "🟢": "success", "🚀": "success" };
 
+// The env var the hub's installer writes to keep system toasts on; it stays cockpit's.
+const TOASTS_ENV = "COCKPIT_TOASTS";
+
 const WHERE = { runbook: "the runbook", meeting: "Meetings", monitor: "the monitor", routine: "Routines", space: "Flow" };
 
 /**
  * A notification from the hub, {title, body, action, row, buttons, from}: shown as fits the window. One a client sent
- * (`from` names who) is drawn plain, never with cockpit's icon or a success or failure colour its words may claim.
+ * (`from` names who) is drawn plain, never with Flow's icon or a success or failure colour its words may claim.
  */
 export function deliver(n, install, cx) {
-  const always = Boolean(install?.machine) || install?.env?.COCKPIT_TOASTS === "always";
+  const always = Boolean(install?.machine) || install?.env?.[TOASTS_ENV] === "always";
   if (!win().active && !always) {
-    cx.spawn(async () => hub.cockpit(["notify", "--system", n.title ?? "", n.body ?? "", n.action ?? "", ...(n.buttons ?? [])]));
+    cx.spawn(async () => hub.cli(["notify", "--system", n.title ?? "", n.body ?? "", n.action ?? "", ...(n.buttons ?? [])]));
     return;
   }
   const level = n.from ? "info" : (Object.entries(LEVEL).find(([mark]) => `${n.title ?? ""} ${n.body ?? ""}`.includes(mark))?.[1] ?? "info");
@@ -57,13 +60,13 @@ export function rowOf(target) {
 
 /**
  * What a toast's click asks, which only ever navigates: a URL opens, the rest goes through `cockpit focus` (rows,
- * spaces, tabs), a button's action as the row it is about. Flow follows no cockpit update, so its old update targets
- * do nothing.
+ * spaces, tabs), a button's action as the row it is about. Flow follows no hub update, so its old update targets do
+ * nothing.
  */
 export function follow(target, cx) {
   if (target === "update") return;
   const row = rowOf(target);
   if (/^https?:\/\//.test(row)) cx.spawn(async () => hub.openUrl(row));
   // A remote desk refuses what needs its own terminals: the click says so instead of going nowhere.
-  else cx.spawn(async () => hub.cockpit(["focus", row]).catch((e) => notify({ title: "Could not follow it", body: String(e?.message ?? e), level: "warning", timeout: 5000 })));
+  else cx.spawn(async () => hub.cli(["focus", row]).catch((e) => notify({ title: "Could not follow it", body: String(e?.message ?? e), level: "warning", timeout: 5000 })));
 }

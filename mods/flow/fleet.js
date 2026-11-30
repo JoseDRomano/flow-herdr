@@ -9,12 +9,12 @@ import { showWork, noTerminal } from "./screens.js";
 /** The stages, in the order the Home board shows them. */
 export const STAGES = ["needs", "working", "ready", "done"];
 
-/** The statuses cockpit draws. */
+/** The statuses the hub draws. */
 const KNOWN = ["working", "blocked", "failed", "done", "idle"];
 
 /**
  * An agent's status as every view reads it, from Herdr's or the hub's word: `error` is failed (stopped with an error),
- * the five cockpit knows stay, and one it does not know is drawn as blocked, so it is looked at rather than missed.
+ * the five the hub knows stay, and one it does not know is drawn as blocked, so it is looked at rather than missed.
  */
 export function agentStatus(raw) {
   if (raw === "error") return "failed";
@@ -130,7 +130,7 @@ export function fleet(rows, home) {
     const agent = {
       remote: r.remote,
       address: a.address,
-      // A session cockpit drives is its own handle; a Herdr terminal's is its address.
+      // A session the hub drives is its own handle; a Herdr terminal's is its address.
       handle: r.driven ? r.terminal : `app:${a.address}`,
       driven: Boolean(r.driven),
       // Herdr's word can stay blocked after the prompt went: the hub read the agent's screen and transcript since.
@@ -218,7 +218,7 @@ export function stageOf(a) {
   return green ? "ready" : "done";
 }
 
-/** The agent's terminal in front: the work area, its tab, its pane focused; a session cockpit drives has none to show. */
+/** The agent's terminal in front: the work area, its tab, its pane focused; a session the hub drives has none to show. */
 export function goToAgent(agent, person = true) {
   if (!agent) return;
   if (agent.driven) return noTerminal(agent.title);
@@ -229,7 +229,7 @@ export function goToAgent(agent, person = true) {
 /** Explains why a remote row cannot run tab commands: its tab ids belong to the runner, not this desktop. */
 export function refuseRemoteAgent(agent) {
   if (!agent?.remote) return false;
-  notify({ title: "Read-only remote desk", body: "Archiving a runner's agent needs a local cockpit installation.", level: "info" });
+  notify({ title: "Read-only remote desk", body: "Archiving a runner's agent needs a local hub installation.", level: "info" });
   return true;
 }
 

@@ -1,5 +1,5 @@
-// The cockpit hub over TCP: its address and token from hub.json, the hub started when none answers, one request per
-// connection, and subscriptions that come back by themselves when the hub restarts or a copy of the window goes.
+// The hub over TCP: its address and token from hub.json, the hub started when none answers, one request per connection,
+// and subscriptions that come back by themselves when the hub restarts or a copy of the window goes.
 
 import net from "net";
 import { exec, appHome, readTextFile, run, window as win } from "herdr";
@@ -83,8 +83,13 @@ const KEEPALIVE_SECS = 30;
 /** Waits `ms` on the context's timer (mods have no setTimeout). */
 export const sleep = (cx, ms) => new Promise((resolve) => cx.timer.after(ms, () => resolve()));
 
-const NOT_INSTALLED = "cockpit is not installed in this Herdr home";
-const READ_ONLY = "the remote cockpit client is read-only; this action needs a local cockpit installation";
+// The hub's own install contract: the file its installer writes and the env vars its binary reads. These stay cockpit's.
+const INSTALL_FILE = "cockpit.json";
+const ENV_FRONTEND = "COCKPIT_FRONTEND";
+const ENV_LISTEN = "COCKPIT_HUB_LISTEN";
+
+const NOT_INSTALLED = "the hub is not installed in this Herdr home";
+const READ_ONLY = "the remote hub client is read-only; this action needs a local hub installation";
 const REMOTE_READS = new Set(["ping", "view", "search", "fetch", "events", "history", "shown"]);
 const APPS = new Set(["todo", "runbook", "meetings", "mail", "monitor", "routines", "show"]);
 /** The actions a remote desk runs on the runner with `cockpit hub act <app>`, the hub's TCP gate untouched. */
@@ -136,8 +141,8 @@ const FOCUSED_APPS = {
 };
 
 /**
- * Shows a `focus` target that is an app's row or a pinned app space in this window, true when it was one. `cockpit focus`
- * would show it too, but in cockpit's own layout.
+ * Shows a `focus` target that is an app's row or a pinned app space in this window, true when it was one. The hub's own
+ * `focus` would show it too, but in the hub's layout.
  */
 export function focusHere(given) {
   const target = String(given ?? "").replace(/^herdr-app:/, "");
@@ -159,7 +164,7 @@ export function focusHere(given) {
   return true;
 }
 
-/** Whether an error (or a subscription's "error: …" state) says this Herdr home has no cockpit.json. */
+/** Whether an error (or a subscription's "error: …" state) says this Herdr home has no hub install file. */
 export const isNotInstalled = (e) => String(e?.message ?? e ?? "").includes(NOT_INSTALLED);
 
 /** Opens a URL or file in the system's default app: `open` on macOS, `start` on Windows, `xdg-open` elsewhere. */
@@ -170,19 +175,19 @@ export function openUrl(url) {
   return exec("xdg-open", [url]);
 }
 
-/** Where cockpit lives, as `cockpit app install` wrote it: { bin, cache, home, version }. Read again every few seconds,
- *  so an install or update reaches a window that stays open. */
+/** Where the hub lives, as its installer wrote it: { bin, cache, home, version }. Read again every few seconds, so an
+ *  install or update reaches a window that stays open. */
 let installed = null;
 
 /** The machine of a remote desk, as the last read of the install says; null on this machine or before any read. */
 export const remoteMachine = () => installed?.value?.machine ?? null;
 export async function install() {
   if (installed && Date.now() - installed.at < 3000) return installed.value;
-  const text = await readTextFile(`${appHome()}/cockpit.json`);
+  const text = await readTextFile(`${appHome()}/${INSTALL_FILE}`);
   if (!text) throw new Error(`${NOT_INSTALLED}: run \`cockpit app install\`, or install cockpit first: github.com/quaresc/cockpit#install`);
   const value = installed?.text === text ? installed.value : JSON.parse(text);
   if (value.machine !== undefined && (typeof value.machine !== "string" || !value.machine.trim() || typeof value.host !== "string" || !value.host.trim())) {
-    throw new Error("a remote cockpit install needs a machine and host");
+    throw new Error("a remote hub install needs a machine and host");
   }
   installed = { at: Date.now(), value, text };
   return installed.value;
@@ -198,7 +203,7 @@ async function readInfo(cx) {
 // One `cockpit hub start` at a time for every view, and after a failure (the binary gone, a hub that won't start) the
 // next try waits 30 s: until then every caller gets the same error. Kept on globalThis, which every copy shares; a start
 // left behind by a copy that went (its promise never settles) is given up after 40 s.
-const HUB_STOPPED = "the cockpit hub was stopped on purpose";
+const HUB_STOPPED = "the hub was stopped on purpose";
 
 /** Whether the hub was stopped with `cockpit hub stop`: no window starts it again by itself until Start it. */
 async function stoppedOnPurpose(cx) {
@@ -216,7 +221,7 @@ export async function startHub({ explicit = false, cx = null } = {}) {
   const s = (globalThis.flowHubStart ??= { starting: null, failed: null, at: 0 });
   if (!explicit) {
     // A runner's hub is found again (its port and token) but never started from a desk by itself.
-    if ((await install()).machine && (await cockpit(["hub", "ping"])).code !== 0) throw new Error("the runner's cockpit hub is not running: start it there, or with Start it");
+    if ((await install()).machine && (await cli(["hub", "ping"])).code !== 0) throw new Error("the runner's hub is not running: start it there, or with Start it");
     if (await stoppedOnPurpose(cx)) throw new Error(HUB_STOPPED);
     if (s.failed && Date.now() - s.failed.at < 30_000) throw s.failed.error;
   }
@@ -226,8 +231,8 @@ export async function startHub({ explicit = false, cx = null } = {}) {
   const starting = (async () => {
     try {
       // The hub runs on the install's HOME and drives this Herdr window, whatever the app's own environment says.
-      const r = await cockpit(["hub", "start"]);
-      if (r.code !== 0) throw new Error(r.stderr.trim() || "the cockpit hub did not start");
+      const r = await cli(["hub", "start"]);
+      if (r.code !== 0) throw new Error(r.stderr.trim() || "the hub did not start");
       s.failed = null;
       return JSON.parse(r.stdout);
     } catch (e) {
@@ -275,7 +280,7 @@ export function downReason(e) {
   return text && text !== "connecting" && text !== "live" ? text : (lastFailure()?.message ?? "");
 }
 
-/** A hub that does not answer in one line with its reason: "The cockpit hub isn't running: connection refused". */
+/** A hub that does not answer in one line with its reason: "The hub isn't running: connection refused". */
 export function downTip(e) {
   const words = downWords(e);
   if (isStoppedOnPurpose(e)) return `${words} on purpose, with cockpit hub stop`;
@@ -287,7 +292,7 @@ export function downTip(e) {
 export function downWords(e, short = false) {
   const stopped = isStoppedOnPurpose(e);
   if (short) return stopped ? "Hub stopped" : "Hub not running";
-  return stopped ? "The cockpit hub was stopped" : "The cockpit hub isn't running";
+  return stopped ? "The hub was stopped" : "The hub isn't running";
 }
 
 /** How often a connection waiting on a hub start reads hub.json again. */
@@ -387,7 +392,7 @@ async function open(fresh, state, cx, tried = {}) {
   const connecting = net.connect(machine ? host : (info.host ?? "127.0.0.1"), info.port).then(adopt);
   let socket;
   try {
-    socket = await within(cx, connecting, 10_000, "the cockpit hub");
+    socket = await within(cx, connecting, 10_000, "the hub");
   } catch (error) {
     // Given up on, a connection that comes later is closed rather than left open for good.
     connecting.then(close, () => {});
@@ -400,8 +405,8 @@ async function open(fresh, state, cx, tried = {}) {
     // Still asking: stopping the subscription, or giving the task up, closes it.
     state?.opening.add(socket);
     await socket.write(JSON.stringify({ op: "ping", token: info.token }) + "\n");
-    const answer = JSON.parse(await within(cx, lines.next(), 10_000, "the cockpit hub"));
-    if (answer?.ok !== true) throw new Error(answer?.error ?? "the cockpit hub did not answer ping");
+    const answer = JSON.parse(await within(cx, lines.next(), 10_000, "the hub"));
+    if (answer?.ok !== true) throw new Error(answer?.error ?? "the hub did not answer ping");
     return { socket, token: info.token, lines, remote: machine ?? null, port: info.port };
   } catch (error) {
     close(socket);
@@ -428,10 +433,10 @@ async function connect(state, cx) {
 }
 
 /**
- * Runs the cockpit binary on the install's HOME, driving this Herdr window: { code, stdout, stderr }. `timeout` (ms)
- * gives a long command such as a browser sign-in more than exec's 30 seconds.
+ * Runs the hub's binary on the install's HOME, driving this Herdr window: { code, stdout, stderr }. `timeout` (ms) gives
+ * a long command such as a browser sign-in more than exec's 30 seconds.
  */
-export async function cockpit(args, { timeout } = {}) {
+export async function cli(args, { timeout } = {}) {
   if (checking()) throw new Error(CHECKING);
   const { bin, home, env = {}, machine, host } = await install();
   const opts = timeout ? { timeout } : undefined;
@@ -441,9 +446,9 @@ export async function cockpit(args, { timeout } = {}) {
     if (args[0] === "focus") throw new Error(READ_ONLY);
     const runner = args[1] === "act" && (args.length === 5 || args.length === 6) && RUNNER_ACTS[args[2]]?.has(args[3]);
     if (args[0] !== "hub" || !(["start", "ping", "shown"].includes(args[1]) || runner)) throw new Error(READ_ONLY);
-    return exec("env", [...vars, `HOME=${home}`, `COCKPIT_HUB_LISTEN=${host}`, "COCKPIT_FRONTEND=app", bin, ...args], { on: machine });
+    return exec("env", [...vars, `HOME=${home}`, `${ENV_LISTEN}=${host}`, `${ENV_FRONTEND}=app`, bin, ...args], { on: machine });
   }
-  return exec("env", [`HOME=${home}`, `HERDR_APP_HOME=${appHome()}`, "COCKPIT_FRONTEND=app", ...vars, bin, ...args], opts);
+  return exec("env", [`HOME=${home}`, `HERDR_APP_HOME=${appHome()}`, `${ENV_FRONTEND}=app`, ...vars, bin, ...args], opts);
 }
 
 /**
@@ -469,7 +474,7 @@ export async function request(op, fields = {}, cx = null) {
   const connecting = connect(null, cx);
   let connection;
   try {
-    connection = await within(cx, connecting, 20_000, "the cockpit hub");
+    connection = await within(cx, connecting, 20_000, "the hub");
   } catch (error) {
     // Given up on, a connection that comes later is closed rather than left open for good.
     connecting.then((c) => close(c.socket), () => {});
@@ -481,8 +486,8 @@ export async function request(op, fields = {}, cx = null) {
   try {
     await socket.write(JSON.stringify({ op, token, frontend: "app", ...fields }) + "\n");
     sent = true;
-    const line = await within(cx, lines.next(), 60_000, "the cockpit hub");
-    if (line === null) throw new Error("the cockpit hub closed the connection");
+    const line = await within(cx, lines.next(), 60_000, "the hub");
+    if (line === null) throw new Error("the hub closed the connection");
     const answer = JSON.parse(line);
     if (answer.error && answer.note === undefined) throw Object.assign(new Error(answer.error), { answered: true });
     if (remote && op === "view" && fields.name === "agents") answer.value = { ...answer.value, remote };
@@ -499,7 +504,7 @@ export async function request(op, fields = {}, cx = null) {
 /** Whether a request went to the hub and no answer came back: done or not, nobody knows. */
 export const isUnconfirmed = (e) => Boolean(e?.unconfirmed);
 
-/** A review or runbook action run by the runner's own cockpit, which hands it to its hub on the unix socket. Review
+/** A review or runbook action run by the runner's own hub, which hands it to its socket. Review
  *  comments go to a runner agent only: its address here is `<machine>/t7`, `t7` there. */
 async function runnerAct(machine, app, action, args, armed) {
   if (app === "review" && action === "send") {
@@ -508,7 +513,7 @@ async function runnerAct(machine, app, action, args, armed) {
     if (!/^[A-Za-z0-9]+$/.test(local)) throw new Error("focus one of the runner's agents to send it the review");
     args = [local, ...args.slice(1)];
   }
-  const r = await cockpit(["hub", "act", app, action, JSON.stringify(args), ...(armed ? [armed] : [])]);
+  const r = await cli(["hub", "act", app, action, JSON.stringify(args), ...(armed ? [armed] : [])]);
   if (r.code !== 0) throw new Error(r.stderr.trim() || `${app} ${action} failed on ${machine}`);
   return JSON.parse(r.stdout);
 }
@@ -727,7 +732,7 @@ export function subscribe(cx, { views = [], docs = [], notify = false, focus = n
               line = await Promise.race([
                 next,
                 new Promise((_, reject) => {
-                  deadline = cx.timer.after(65_000, () => reject(new Error("the cockpit hub heartbeat timed out")));
+                  deadline = cx.timer.after(65_000, () => reject(new Error("the hub heartbeat timed out")));
                 }),
               ]);
             } finally {

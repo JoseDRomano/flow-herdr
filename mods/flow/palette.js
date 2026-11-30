@@ -1,4 +1,4 @@
-// The palette (⌘⇧P in both cockpit layouts), a superset of Herdr's on its geometry: the agents in the hub's order, the
+// The palette (⌘⇧P in every Flow layout), a superset of Herdr's on its geometry: the agents in the hub's order, the
 // shown layout's screens and commands, places, Herdr's commands and what the hub finds. As the keys sheet (⌘/) it
 // lists the layout's keys instead.
 
@@ -27,7 +27,7 @@ const ROW_H = 32;
 const HEAD_H = 26;
 const LIST_H = SHOWN * ROW_H;
 const PAGE_H = LIST_H + HEAD_H;
-const FOUND_HEAD = "Found in cockpit";
+const FOUND_HEAD = "Found in the hub";
 
 const GROUPS = ["Session", "Here", "Flow", "Places", "Tab", "Pane", "Space", "Layout", "Terminal", "Agent", "Window", "App"];
 
@@ -297,7 +297,7 @@ export default class Palette {
       if (s.tabs.length > 1)
         for (const t of s.tabs) add({ id: `tab:${t.id}`, group: "Places", icon: "app-window", title: `${s.name} › ${t.name}`, status: t.status, words: "tab", act: () => (run("tab.select", { id: t.id }), show(screens().work), null) });
     }
-    // The hub's agents in its order, then any Herdr shows that the hub does not know yet. A session cockpit drives has
+    // The hub's agents in its order, then any Herdr shows that the hub does not know yet. A session the hub drives has
     // no terminal to go to: it is left out.
     const listed = new Set();
     for (const j of this.jumps) {
@@ -452,7 +452,7 @@ export default class Palette {
   }
 
   openPage(kind, cx) {
-    this.page = { kind, title: kind === "doctor" ? "Cockpit doctor" : "Today's brief", rows: null, at: 0 };
+    this.page = { kind, title: kind === "doctor" ? "Flow doctor" : "Today's brief", rows: null, at: 0 };
     cx.notify();
     cx.spawn(async (cx) => {
       try {
@@ -689,7 +689,7 @@ export default class Palette {
     const rows = p.rows ?? [];
     const body =
       p.rows === null
-        ? div().px(14).py(12).text_size(TEXT.base).text_color(k.mutedFg).child(p.kind === "doctor" ? "Checking every part of cockpit…" : "Reading today's brief…")
+        ? div().px(14).py(12).text_size(TEXT.base).text_color(k.mutedFg).child(p.kind === "doctor" ? "Checking every part of Flow…" : "Reading today's brief…")
         : v_flex()
             .id("page-rows")
             .h(LIST_H)
@@ -765,7 +765,7 @@ export default class Palette {
       .py(14)
       .text_size(TEXT.base)
       .text_color(k.dim)
-      .child(this.searching ? "Searching cockpit…" : this.sheet ? `No key matches "${q}".` : `Nothing matches "${q}".`);
+      .child(this.searching ? "Searching the hub…" : this.sheet ? `No key matches "${q}".` : `Nothing matches "${q}".`);
     const error = this.error
       ? h_flex()
           .mx(6)

@@ -1,11 +1,11 @@
 // GitLab for Flow: a GitLab.com or self-hosted server's address turned into its MCP server's, the check that the server
-// answers, the config.json changes that point cockpit's merge requests, pipelines and issues at it, and what a config
+// answers, the config.json changes that point the hub's merge requests, pipelines and issues at it, and what a config
 // says is connected. The connect dialog (gitlab-form.js) runs the steps; this file has no side effects.
 
 export const GITLAB_COM = "https://gitlab.com";
-/** The `servers` key cockpit's sections name the GitLab server by. */
+/** The `servers` key the hub's sections name the GitLab server by. */
 export const SERVER_KEY = "GitLab";
-/** cockpit's sections GitLab can feed, as the form names them, merge requests first. */
+/** The hub's sections GitLab can feed, as the form names them, merge requests first. */
 export const SECTIONS = { code: "Merge requests", ci: "Pipelines", tickets: "Issues" };
 const MCP_PATH = "/api/v4/mcp";
 
@@ -148,14 +148,14 @@ export function connection(config) {
 
 /**
  * What connecting `sections` replaces, one line each: a section set to another server, or CI read from GitHub's checks
- * (cockpit reads one CI source at a time).
+ * (the hub reads one CI source at a time).
  */
 export function replaces(config, sections) {
   const out = [];
   for (const s of sections) {
     const server = config?.[s]?.server;
-    if (server && server !== SERVER_KEY) out.push(`${SECTIONS[s]} replace ${config[s].name || server} as cockpit's ${s === "ci" ? "CI" : s === "tickets" ? "tickets" : "pull requests"} source`);
-    else if (s === "ci" && !server && config?.github?.enabled !== false && config?.ci?.enabled !== false) out.push("Pipelines replace GitHub's checks as cockpit's CI source");
+    if (server && server !== SERVER_KEY) out.push(`${SECTIONS[s]} replace ${config[s].name || server} as the hub's ${s === "ci" ? "CI" : s === "tickets" ? "tickets" : "pull requests"} source`);
+    else if (s === "ci" && !server && config?.github?.enabled !== false && config?.ci?.enabled !== false) out.push("Pipelines replace GitHub's checks as the hub's CI source");
   }
   return out;
 }
@@ -189,14 +189,14 @@ export function synced(copy, config) {
 export function steps(host, sections) {
   return [
     { id: "check", label: `Reach ${host}` },
-    { id: "save", label: "Save the server in cockpit's config.json" },
+    { id: "save", label: "Save the server in the hub's config.json" },
     { id: "login", label: `Sign in to ${host} in your browser` },
     ...sections.map((s) => ({ id: `map:${s}`, label: `Map ${SECTIONS[s].toLowerCase()}: an agent reads GitLab's tools, a minute or two` })),
     { id: "read", label: sections.includes("code") ? "Read your merge requests" : "Read from GitLab" },
   ];
 }
 
-/** cockpit's command line for each step that runs one (`cockpit <args>`), by step id. */
+/** The hub's command line for each step that runs one (`cockpit <args>`), by step id. */
 export function stepArgs(id) {
   if (id === "login") return ["connector", "login", SERVER_KEY];
   if (id.startsWith("map:")) return ["connector", "map", id.slice(4), SERVER_KEY];
@@ -221,7 +221,7 @@ export function readWords(stdout, prs = "") {
   return n === 0 ? "No open merge requests of yours yet" : `${n} open merge request${n === 1 ? "" : "s"} of yours`;
 }
 
-/** A failed command's reason, its last line of output, without cockpit's own prefix. */
+/** A failed command's reason, its last line of output, without the hub's own prefix. */
 export function failure(r) {
   const text = `${r?.stderr ?? ""}\n${r?.stdout ?? ""}`.trim();
   const last = text.split("\n").map((l) => l.trim()).filter(Boolean).pop() ?? "";

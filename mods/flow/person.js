@@ -33,7 +33,7 @@ function mint(commands) {
   return key;
 }
 
-/** The command as the person's own, `cockpit.` kept when it has it: sent from a click, a real key or a menu pick. */
+/** The command as the person's own, `flow.` kept when it has it: sent from a click, a real key or a menu pick. */
 export function keyed(command) {
   return `${command}~${mint([command])}`;
 }

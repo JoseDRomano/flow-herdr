@@ -29,7 +29,7 @@ const cx = { spawn: () => {}, timer: { after: () => {}, every: () => ({ stop() {
 test("under herdr-app check the mod starts, asks and follows nothing", async () => {
   const { hub, calls } = await load(true);
   assert.equal(hub.checking(), true);
-  await assert.rejects(hub.cockpit(["hub", "start"]), /herdr-app check/);
+  await assert.rejects(hub.cli(["hub", "start"]), /herdr-app check/);
   await assert.rejects(hub.startHub(), /herdr-app check/);
   await assert.rejects(hub.view("inbox"), /herdr-app check/);
   const sub = hub.subscribe(cx, { views: ["agents"] }, () => assert.fail("no message under a check"));
@@ -42,7 +42,7 @@ test("a window, and a Herdr that has no checking(), reach the hub as before", as
   for (const checking of [false, undefined]) {
     const { hub, calls } = await load(checking);
     assert.equal(hub.checking(), false);
-    await hub.cockpit(["hub", "ping"]);
+    await hub.cli(["hub", "ping"]);
     assert.ok(calls.some((c) => c[0] === "exec"), "the binary runs");
   }
 });

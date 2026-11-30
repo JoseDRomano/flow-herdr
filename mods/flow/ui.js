@@ -1,4 +1,4 @@
-// cockpit's design kit: shadcn/ui's components and proportions drawn with GPUI elements, colored from Herdr's theme()
+// Flow's design kit, ported from cockpit's: shadcn/ui's components and proportions drawn with GPUI elements, colored from Herdr's theme()
 // so every screen follows the person's theme, light and dark. Build screens from these; add a missing piece here.
 //
 // Rhythm: a 4px grid, 13px body, 12px secondary, 11px captions; radius 8 (cards), 6 (controls), 4 (checkbox, kbd);
@@ -1365,7 +1365,7 @@ export function StatTile(id, { label, value, delta, deltaGood, hint, spark, spar
 // Boards: state chips, stage headings, metrics with mini bars, callouts (the Home board's pieces)
 
 /** Text in the mono face, for what you would type: branches, keys, numbers. */
-/** Markdown as cockpit draws it in a panel: selectable, links to the browser unless `onLink` takes them. */
+/** Markdown as the hub draws it in a panel: selectable, links to the browser unless `onLink` takes them. */
 export function Markdown(id, text, { size = TEXT.sm, onLink = null } = {}) {
   return TextView.markdown(id, String(text ?? ""))
     .selectable(true)
@@ -1761,7 +1761,7 @@ export function HubDown(id, owner, why = "", k = tokens(), { maxW = 760, onStart
   // Not installed is a setup to finish, not a hub to start; a runner's hub is started on the runner.
   const missing = hub.isNotInstalled(why);
   const startable = !missing && !hub.remoteMachine();
-  const words = missing ? "Cockpit isn't set up in this Herdr: run cockpit app install" : owner.starting ? "Starting the cockpit hub…" : hub.downWords(why);
+  const words = missing ? "The hub isn't set up in this Herdr: run cockpit app install" : owner.starting ? "Starting the hub…" : hub.downWords(why);
   return h_flex()
     .id(id)
     .w_full()
@@ -1776,7 +1776,7 @@ export function HubDown(id, owner, why = "", k = tokens(), { maxW = 760, onStart
     .text_color(k.mutedFg)
     .child(Icon(missing ? "wrench" : "triangle-alert", { size: 14 }))
     .child(div().flex_1().min_w(0).child(words))
-    .when(!owner.starting && startable, (e) => e.child(Button(`${id}-start`, { label: "Start it", size: "sm", tooltip: why || "Start the cockpit hub", onClick: (_e, cx) => start(cx) })));
+    .when(!owner.starting && startable, (e) => e.child(Button(`${id}-start`, { label: "Start it", size: "sm", tooltip: why || "Start the hub", onClick: (_e, cx) => start(cx) })));
 }
 
 /** An app's body while the hub does not answer and nothing was loaded yet: the `HubDown` card, centred. */

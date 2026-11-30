@@ -27,7 +27,7 @@ function present(item, tree) {
 
 export default class Activity {
   init() {
-    // The tab bar restores a space's panel only among these, so the cockpit's own panels survive a space switch.
+    // The tab bar restores a space's panel only among these, so the layout's own panels survive a space switch.
     const panels = shared("workspace.panels");
     const want = [...Object.values(PANELS), "project-files", "project-changes"];
     const have = Array.isArray(panels) ? panels : ["files", "changes"];

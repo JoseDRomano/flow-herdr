@@ -257,7 +257,7 @@ export class AgentsModel {
         else if (r.note && action !== "focus" && action !== "seen") notify({ title: r.note, level: "info", timeout: 2500 });
       } catch (e) {
         unconfirmed = hub.isUnconfirmed(e);
-        if (!unconfirmed) notify({ title: "The cockpit hub did not answer", body: String(e?.message ?? e), level: "warning" });
+        if (!unconfirmed) notify({ title: "The hub did not answer", body: String(e?.message ?? e), level: "warning" });
       }
       this.busy.delete(arg.terminal);
       taken({ ok, unconfirmed });
@@ -285,7 +285,7 @@ export class AgentsModel {
         else if (!back) this.offerUndo(cx, row.terminal, title);
         else if (this.undo?.terminal === row.terminal) this.undo = null;
       } catch (e) {
-        if (!hub.isUnconfirmed(e)) notify({ title: "The cockpit hub did not answer", body: String(e?.message ?? e), level: "warning" });
+        if (!hub.isUnconfirmed(e)) notify({ title: "The hub did not answer", body: String(e?.message ?? e), level: "warning" });
       }
       this.busy.delete(row.terminal);
       cx.notify();
@@ -312,7 +312,7 @@ export class AgentsModel {
     const q = this.shown(row);
     const picked = q?.choices.find((c) => c.n === choice);
     if (!picked) return;
-    // A permission cockpit cannot show in full is answered in the agent's terminal: the hub says so in its own words.
+    // A permission the hub cannot show in full is answered in the agent's terminal: the hub says so in its own words.
     if (q.terminal_only) return notify({ title: q.terminal_only, level: "info", timeout: 4000 });
     if (picked.free) return this.startReply(cx, row, choice);
     // A choice that runs every tool unasked asks in a step of its own, Cancel first: a second click is not a yes.
@@ -363,7 +363,7 @@ export class AgentsModel {
 
   /** Brings the agent into view; `person` false (a window command) marks nothing seen. */
   go(cx, row, person = true) {
-    // A session cockpit drives has no terminal to bring up.
+    // A session the hub drives has no terminal to bring up.
     if (row.driven) return noTerminal(row.title);
     run("agent.focus", { terminal: row.address });
     showWork();
@@ -625,7 +625,7 @@ export function takeConfirm(key) {
 export const waitsText = (row) => (row?.question ? null : row?.waits?.text ?? null);
 
 /**
- * A waiting agent that asks nothing cockpit can read: what it waits on (its terminal, or the limit it reached) and the
+ * A waiting agent that asks nothing the hub can read: what it waits on (its terminal, or the limit it reached) and the
  * way to it. It takes no reply: its screen shows no question to answer.
  */
 export function WaitsCard(id, row, model, { wide = false, header, footer, focus, dismiss = true } = {}) {
@@ -815,7 +815,7 @@ export function QuestionCard(id, row, model, { wide = false, header, footer, foc
     .when(Boolean(q.permission) && Boolean(q.view), (e) => e.child(PlanRow(`${id}-${named}`, q, () => openPlan(row, q.view))))
     .when(Boolean(q.permission) && !q.view, (e) => e.child(AllowsBlock(`${id}-${named}`, q.preview, { open: opened, onToggle: toggle, cut: q.cut === true, note: q.terminal_only, markdown: q.markdown === true })))
     .when(Boolean(q.preview) && !q.permission && wide, (e) => e.child(div().p(8).rounded(RADIUS.md).border_1().border_color(k.border).bg(k.background).child(Mono(q.preview, { color: k.foreground }))))
-    // One cockpit cannot show in full offers no choice here: it is answered in the agent's terminal (Go to the agent).
+    // A permission the hub cannot show in full offers no choice here: it is answered in the agent's terminal (Go to the agent).
     .when(q.choices.length > 0 && !q.terminal_only, (e) => e.child(v_flex().gap(1).children(q.choices.map(choice))))
     .when(replying, (e) =>
       e.child(

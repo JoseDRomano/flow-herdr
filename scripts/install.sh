@@ -89,7 +89,7 @@ fi
 
 verb=$([ "$mode" = link ] && echo linked || echo copied)
 echo "$verb Flow's layouts, mod and themes into $home"
-[ -f "$home/cockpit.json" ] || echo "cockpit is not installed in this Herdr home: Flow's Home shows how to install it"
+[ -f "$home/cockpit.json" ] || echo "the hub is not installed in this Herdr home: install cockpit first; Flow's Home shows how"
 
 if [ "$switch" = 1 ]; then
   HERDR_APP_HOME="$home" "$herdr_app" "do" layout.switch '{"name": "flow"}' >/dev/null && echo "switched the window to Flow"

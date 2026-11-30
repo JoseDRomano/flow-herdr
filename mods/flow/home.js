@@ -9,6 +9,7 @@ import { run, spaces, machines, shared, setShared, layout, readTextFile } from "
 import { show } from "./sidebar.js";
 import { findNode } from "./status.js";
 import * as hub from "./hub.js";
+import { configPath } from "./config.js";
 import { sharing } from "./feed.js";
 import { fleet, goToAgent, agentAct, refuseRemoteAgent, answerPayload, changed, CHANGED } from "./fleet.js";
 import { inFront } from "./front.js";
@@ -112,7 +113,7 @@ export default class Home {
     cx.spawn(async (cx) => {
       try {
         const { cache, home } = await hub.install();
-        const text = (await readTextFile(`${cache}/config.json`)) ?? (await readTextFile(`${home}/.config/cockpit/config.json`));
+        const text = (await readTextFile(`${cache}/config.json`)) ?? (await readTextFile(configPath(home)));
         const spaces = text ? JSON.parse(text).spaces : null;
         if (Array.isArray(spaces)) this.pinned = spaces.map((s) => (typeof s === "string" ? s : s.name));
       } catch {}
@@ -562,7 +563,7 @@ export default class Home {
     const q = this.drawn?.get(a.address) ?? a.question;
     const c = q.choices[i];
     if (!c) return;
-    // A permission cockpit cannot show in full is answered in the agent's terminal, in the hub's own words.
+    // A permission the hub cannot show in full is answered in the agent's terminal, in the hub's own words.
     if (q.terminal_only) return this.toasts.push(cx, q.terminal_only, { kind: "info" });
     if (q.kind === "multi") {
       const set = new Set(this.picks.get(a.address) ?? q.choices.filter((x) => x.checked).map((x) => x.n));
@@ -678,7 +679,7 @@ export default class Home {
       .child(this.toasts.render() ?? div());
   }
 
-  /** No cockpit in this Herdr home (the layout copied on its own): what cockpit is and the two ways to install it. */
+  /** No hub in this Herdr home (the layout copied on its own): what it is and the two ways to install it. */
   installPanel(k) {
     const command = (id, text) =>
       h_flex()
@@ -732,15 +733,15 @@ export default class Home {
                   .child(
                     v_flex()
                       .gap(2)
-                      .child(div().text_size(TEXT.xl).font_semibold().text_color(k.foreground).child("cockpit isn't installed"))
-                      .child(div().text_size(TEXT.sm).text_color(k.mutedFg).child("Flow shows what cockpit's hub knows, so cockpit needs its own install.")),
+                      .child(div().text_size(TEXT.xl).font_semibold().text_color(k.foreground).child("Flow's hub isn't installed"))
+                      .child(div().text_size(TEXT.sm).text_color(k.mutedFg).child("Flow shows what the hub knows, so the hub needs its own install.")),
                   ),
               )
               .child(
                 div()
                   .text_size(TEXT.base)
                   .text_color(k.foreground)
-                  .child("cockpit puts every coding agent beside its work: whose move it is, its ticket, PR, CI and deploy, with your runbooks, meetings and releases one key away."),
+                  .child("The hub puts every coding agent beside its work: whose move it is, its ticket, PR, CI and deploy, with your runbooks, meetings and releases one key away."),
               )
               .child(way("install-claude", "In Claude Code", ["/plugin install cockpit --marketplace quaresc/cockpit", "/cockpit:setup"]))
               .child(way("install-shell", "With any other agent, in a shell", ["curl -fsSL https://raw.githubusercontent.com/quaresc/cockpit/main/install.sh | sh", "cockpit setup"]))
@@ -1041,7 +1042,7 @@ export default class Home {
           : choices.length && !q?.terminal_only
             ? this.choiceRow(a, "next", 6)
             : null;
-      // A permission shows what it would allow, in full, above its choices; one cockpit cannot show in full has none.
+      // A permission shows what it would allow, in full, above its choices; one the hub cannot show in full has none.
       const allows = !q?.permission
         ? null
         : q.view
@@ -1274,7 +1275,7 @@ export default class Home {
     // The time it spent working today.
     const today = a?.time?.agent_today ?? 0;
     if (today >= 60) facts.push(h_flex().id(`${card.key}-today`).gap(4).items_center().tooltip("Time it spent working today").child(Icon("timer", { size: 12, color: k.dim })).child(Mono(`${dur(today * 1000)} today`)));
-    // The session's cost as cockpit estimates it from the transcript.
+    // The session's cost as the hub estimates it from the transcript.
     if (a?.cost) facts.push(Mono(`~${money(a.cost)} estimated`));
     // What its processes cost the machine: a hot one shows in warning, a runaway in red.
     if (a?.load) {

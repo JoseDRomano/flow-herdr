@@ -620,7 +620,7 @@ export default class Show {
     if (!view) {
       const waiting = this.status !== "live" && !this.data;
       root = root.child(waiting
-        ? v_flex().flex_1().items_center().justify_center().gap(8).child(Spinner({ size: 18 })).child(div().text_size(TEXT.sm).text_color(k.mutedFg).child("Connecting to the cockpit hub…"))
+        ? v_flex().flex_1().items_center().justify_center().gap(8).child(Spinner({ size: 18 })).child(div().text_size(TEXT.sm).text_color(k.mutedFg).child("Connecting to the hub…"))
         : Empty({ icon: "layers", title: this.name ? `Waiting for the view ${this.name}` : "No documents yet", description: this.name ? "It appears as soon as the session writes it." : "When an agent shows a chart, a diagram, a diff, a plan or a question, it lands here." }));
     } else {
       root = root.child(this.body(k, view, cx, narrow)).child(this.footer(k, view));

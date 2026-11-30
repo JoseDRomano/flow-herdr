@@ -530,7 +530,7 @@ export default class Todo {
             .text_color(item.done ? k.mutedFg : k.info)
             .cursor_pointer()
             .hover((s) => s.underline())
-            .tooltip(p.url ?? "no URL known: set tickets.urlTemplate in the cockpit config")
+            .tooltip(p.url ?? "no URL known: set tickets.urlTemplate in the hub config")
             .on_click((_e, cx) => {
               cx.stop_propagation();
               cx.spawn(async (cx) => this.act(cx, "open_link", [p.text]));

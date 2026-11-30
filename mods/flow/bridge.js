@@ -219,7 +219,7 @@ export const lost = (bridge, pane) => Boolean(bridge && !bridge.terminal && pane
 /**
  * The right-click menu of a terminal, as Herdr's own has it plus the splits onto another machine. `inTab`: the terminal
  * has a pane in a tab (a layout terminal block or a window has none, so no pane items). `run` items are Herdr commands;
- * `command` items are cockpit's window commands.
+ * `command` items are Flow's window commands.
  */
 export function paneItems({ pane, terminal, inTab, parent = null, toProgram = false, bridge = null, reconnect = false }) {
   const items = [];

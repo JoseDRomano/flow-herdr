@@ -1,4 +1,4 @@
-// The status bar under the cockpit layout: the agents by whose move it is (each count a click), then on the right the
+// The status bar under the Flow layout: the agents by whose move it is (each count a click), then on the right the
 // branch of the agent in view and its links named after their service (GitHub, Linear, CircleCI, Argo, Slack…), queued
 // prompts, stopped agents, the hub only when it is offline, and the agent's documents at the right end.
 // Always shown, it runs the window's commands in this layout (commands.js).
@@ -38,7 +38,7 @@ export function findNode(node, id) {
 export function hubTip(state, startable = false) {
   if (state === "connecting") {
     const last = hub.lastFailure();
-    return last ? `Reaching the cockpit hub… The last try failed: ${last.message}` : "Reaching the cockpit hub…";
+    return last ? `Reaching the hub… The last try failed: ${last.message}` : "Reaching the hub…";
   }
   return `${hub.downTip(state)}${startable ? ". Click to start it; Flow settings, under Health, says more" : ""}`;
 }

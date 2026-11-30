@@ -1,5 +1,5 @@
-// The Chromium side browser's slot in the side panel. cockpit's own browser is a separate window: this says where it
-// goes (its rectangle inside the Herdr window, whether it shows, whether something of cockpit's covers it, and which
+// The Chromium side browser's slot in the side panel. The hub's own browser is a separate window: this says where it
+// goes (its rectangle inside the Herdr window, whether it shows, whether something of the hub's covers it, and which
 // session is in front) and the browser lays itself exactly over it. A browser belongs to the session it was opened
 // for: it shows with that session only, and the panel follows. While the browser is hidden the slot draws its last
 // frame, so nothing blinks.
@@ -26,7 +26,7 @@ export const INSETS = {
 /** The insets a pointer over the slot measured, by layout: they correct the table above to the pixel. */
 const MEASURED = "flow.web.insets";
 
-/** Set while cockpit closed the panel because the session in front has no browser: it opens again with one that has. */
+/** Set while the hub closed the panel because the session in front has no browser: it opens again with one that has. */
 export const AWAY = "flow.web.away";
 
 /** The slot's size as its view last drew it. The view and the follower are separate copies of the mod: this is how one tells the other. */
@@ -62,7 +62,7 @@ export function slotShown(tree) {
   return panelOpen(tree) && nodeOf("panel-body", tree)?.active === WEB && nodeOf("center", tree)?.active === "work";
 }
 
-/** Whether a popup, a dialog or the palette of cockpit's is open over the window: the browser steps aside for it. */
+/** Whether a popup, a dialog or the palette of the hub's is open over the window: the browser steps aside for it. */
 export function covered(now = Date.now(), copies = globalThis.flowCopies ?? []) {
   for (const copy of copies) if (copy.overlay && now - (copy.beat ?? copy.at ?? 0) < 3000) return true;
   return false;
@@ -85,7 +85,7 @@ export function wantsPanel({ opened, seen, f, showing }) {
 
 /**
  * What the panel does when another session comes in front: it closes when that session has no browser (and remembers
- * it did), and opens on the browser of one that has, when cockpit had closed it or that session's agent opened a page
+ * it did), and opens on the browser of one that has, when the hub had closed it or that session's agent opened a page
  * meanwhile (`unseen`). Nothing while the same session stays in front.
  */
 export function panelSteps({ terminal, last, showing, away, count, unseen = false }) {
@@ -248,7 +248,7 @@ export default class Web {
         .when(Boolean(action), (e) => e.child(action));
     const mine = Boolean(m?.current) && m.current === ownerOf(f?.terminal);
     let body;
-    if (!m) body = message("globe", "The browser", "Waiting for cockpit's hub.");
+    if (!m) body = message("globe", "The browser", "Waiting for the hub.");
     else if (!m.enabled) body = message("globe", "The Chromium side browser is off", "Turn it on in Flow settings: Side browser, Chromium.");
     else if (!m.installed) body = message("arrow-down", "The Chromium side browser is not installed", "Run cockpit browser install in a terminal: it downloads Electron and agent-browser once.");
     else if (!f?.terminal) body = message("globe", "No session in front", "A browser belongs to an agent session: put one in front.");
