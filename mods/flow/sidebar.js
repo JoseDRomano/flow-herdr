@@ -21,7 +21,7 @@ import { openUsage, inkOn } from "./usage.js";
 import { THREADS, KINDS, kindOf, settle as settleThreads, split as splitThreads, unbridged, bridged, activity, ago, threadFolder, normalize as threadsOf, dropSlot, moveTo, DRAG_PX, waitOrder, dueWaits, reminded, resume as resumeThread, checkWords } from "./threads.js";
 import { BRIDGES, remember, machineWords } from "./bridge.js";
 import { focusPane } from "./termmenu.js";
-import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, openMenu, StageHeading, HoverCard, Hover, Flashes, HubDown, dur, Mono, AgentLogo, providersOf, SkyGlow } from "./ui.js";
+import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, openMenu, StageHeading, HoverCard, Tip, Hover, Flashes, HubDown, dur, Mono, AgentLogo, providersOf, SkyGlow } from "./ui.js";
 import { AgentsModel, QuestionCard, QuotaBars, StageMark, Chips, STAGES, stageColor, stageAge, hours, statusColor, UndoRow } from "./agentsui.js";
 
 /** The config's pinned spaces that are apps here, by their space name; their key comes from the shown layout's keys. */
@@ -792,38 +792,46 @@ export default class Sidebar {
       ["working", act.working, "working"],
       ["done", act.done, "done"],
     ].filter(([, n]) => n > 0);
-    const resolveButton = h_flex()
-      .id(`thread-resolve-${s.id}`)
-      .size(22)
-      .flex_none()
-      .items_center()
-      .justify_center()
-      .rounded(RADIUS.md)
-      .hover((st) => st.bg(alpha(k.foreground, 0.08)))
-      .tooltip("Mark resolved: closes its panes")
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_mouse_up("left", (_e, cx) => {
-        cx.stop_propagation();
-        this.threadDrag = null;
-        askResolve(s.id);
-      })
-      .child(Icon("circle-check", { size: 14, color: k.dim }));
-    const waitButton = h_flex()
-      .id(`thread-wait-${s.id}`)
-      .size(22)
-      .flex_none()
-      .items_center()
-      .justify_center()
-      .rounded(RADIUS.md)
-      .hover((st) => st.bg(alpha(k.foreground, 0.08)))
-      .tooltip("Mark waiting: keeps its panes")
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_mouse_up("left", (_e, cx) => {
-        cx.stop_propagation();
-        this.threadDrag = null;
-        openWaitForm(s.id);
-      })
-      .child(Icon("hourglass", { size: 14, color: k.dim }));
+    const resolveButton = Tip(
+      `thread-resolve-tip-${s.id}`,
+      h_flex()
+        .id(`thread-resolve-${s.id}`)
+        .size(22)
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(RADIUS.md)
+        .hover((st) => st.bg(alpha(k.foreground, 0.08)))
+        .accessibility_label("Mark resolved")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_mouse_up("left", (_e, cx) => {
+          cx.stop_propagation();
+          this.threadDrag = null;
+          askResolve(s.id);
+        })
+        .child(Icon("circle-check", { size: 14, color: k.dim })),
+      "Mark resolved: closes its panes",
+    );
+    const waitButton = Tip(
+      `thread-wait-tip-${s.id}`,
+      h_flex()
+        .id(`thread-wait-${s.id}`)
+        .size(22)
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(RADIUS.md)
+        .hover((st) => st.bg(alpha(k.foreground, 0.08)))
+        .accessibility_label("Mark waiting")
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_mouse_up("left", (_e, cx) => {
+          cx.stop_propagation();
+          this.threadDrag = null;
+          openWaitForm(s.id);
+        })
+        .child(Icon("hourglass", { size: 14, color: k.dim })),
+      "Mark waiting: keeps its panes",
+    );
     const card = v_flex()
       .id(id)
       .relative()

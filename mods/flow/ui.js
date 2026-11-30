@@ -1006,6 +1006,23 @@ export function HoverCard(id, trigger, content, { width = 320, openDelay = 500 }
 }
 
 /**
+ * A short hover label on a solid card of its own: Herdr's tooltip wears the look's surface, which is glass in the
+ * daylight looks, so the label underneath reads as see-through.
+ */
+export function Tip(id, trigger, text, { openDelay = 500 } = {}) {
+  const k = tokens();
+  return div()
+    .flex_none()
+    .child(
+      BaseHoverCard.new(id)
+        .anchor("top_center")
+        .open_delay(openDelay)
+        .trigger(trigger)
+        .content(v_flex().max_w(280).px(9).py(5).rounded(RADIUS.md).border_1().border_color(k.border).bg(k.popover).shadow_md().text_size(TEXT.sm).text_color(k.foreground).child(text)),
+    );
+}
+
+/**
  * A menu: items [{ label, icon, kbd, command, destructive } | "separator"], at the pointer, or at `at` ({x, y} in the
  * window, under the control a key opened it from). Choosing one runs `flow.<command>` with a key minted for this
  * opening (person.js), which reaches the view's `command()`.
