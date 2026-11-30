@@ -1,7 +1,6 @@
-// Panes on another machine: a pane of this tab whose program reaches that machine's shell and attaches it here (a
-// bridge). Herdr keeps a tab's panes on its own machine, so a split onto another one is a pane on the tab's machine
-// holding the remote shell. The tab's machine reaches the other one as flow.json's routes say: hc (start, then attach)
-// from this computer by default, ssh or any command from elsewhere. Pure helpers only: termmenu.js runs them in Herdr.
+// Panes on another machine (a bridge): a pane showing that machine's shell. Herdr keeps a tab's panes on its own
+// machine, so a split onto another one is a pane on the tab's machine showing a terminal reached from this computer,
+// which reaches every machine. Pure helpers only: termmenu.js runs them in Herdr.
 
 /** The shared-state key remembering each bridge pane: `{ [pane]: { machine, folder, argv } }`. */
 export const BRIDGES = "flow.bridges";
@@ -35,6 +34,18 @@ export function bridgeArgv(machine, folder = null) {
   return ["sh", "-c", ATTACH_SCRIPT, "flow-bridge", machine, ...(folder ? [folder] : [])];
 }
 
+/** The address in `hc run --json`'s output, or null: the last line that names one, so a note before it is ignored. */
+export function addressOf(text) {
+  const lines = String(text ?? "").split("\n");
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    try {
+      const value = JSON.parse(lines[i]);
+      if (value && typeof value.address === "string" && value.address) return value.address;
+    } catch {}
+  }
+  return null;
+}
+
 /** A shell line that runs `argv` in place of the shell that reads it, so leaving the program closes the pane. */
 export const execLine = (argv) => ["exec", ...argv].map(quote).join(" ");
 
@@ -66,9 +77,8 @@ export function parseRoute(rule, target) {
 }
 
 /**
- * How a split started on `origin` (a machine's name, null for this computer) reaches `target` (a name, or `local`):
- * `{ kind: "split" }` on its own machine, the route flow.json gives for that pair or for `*`, `hc` from this computer,
- * else null, which leaves it to the caller to ask the origin's hc whether it knows the target.
+ * How `origin` (a machine's name, null for this computer) reaches `target` (a name, or `local`): `{ kind: "split" }`
+ * on its own machine, the route flow.json gives for that pair or for `*`, `hc` from this computer, else null.
  */
 export function routeFor(config, target, origin = null) {
   const from = origin ?? LOCAL;
@@ -77,6 +87,31 @@ export function routeFor(config, target, origin = null) {
   const rule = rules && typeof rules === "object" ? (rules[from] ?? rules["*"]) : undefined;
   if (rule !== undefined) return parseRoute(rule, target);
   return from === LOCAL ? { kind: "hc", name: target } : null;
+}
+
+/**
+ * How a split on `origin` (a machine's name, null for this computer) reaches `target`: Herdr's own split on the same
+ * machine, else this computer's route, since this computer reaches every machine. From another machine the terminal is
+ * started here and shown in the pane (`hosted`), so the tab's machine never connects to the target. `ask` when this
+ * computer has no usable route.
+ */
+export function splitPath(config, target, origin = null) {
+  const from = origin ?? LOCAL;
+  if (target === from) return { kind: "split" };
+  const here = routeFor(config, target, null);
+  if (!here) return { kind: "ask", from: null };
+  return { kind: "route", route: here, from: LOCAL, hosted: from !== LOCAL };
+}
+
+/** The `hc run` arguments that start a terminal from this computer by `route`, in `folder` there when given. */
+export function runArgs(route, folder = null) {
+  const argv = route.kind === "hc" || route.kind === "split" ? null : routeArgv(route, folder);
+  const args = ["run", "--bg", "--json", "--no-notify", "--no-parent"];
+  if (route.kind === "hc" || route.kind === "split") args.push("--keep");
+  if (route.kind === "hc") args.push("--on", route.name);
+  if (folder && !argv) args.push("--cwd", folder);
+  if (argv) args.push("--", ...argv);
+  return args;
 }
 
 /** The program a pane runs to reach its machine by `route`, in `folder` there when given. */
@@ -139,7 +174,10 @@ export function machineChoices(listed) {
 /** A machine's state as a menu says it: nothing when connected or unknown, else its words ("needs login"). */
 export const stateWords = (state) => (!state || state === "connected" ? "" : state.replace(/_/g, " "));
 
-/** The bridges as stored, cleaned: entries naming a machine, those of panes no longer shown dropped when `live` is given. */
+/**
+ * The bridges as stored, cleaned: entries naming a machine, those of panes no longer shown dropped when `live` is
+ * given. `terminal` is the terminal the pane shows, for one reached from this computer.
+ */
 export function normalize(stored, live = null) {
   const out = {};
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
@@ -147,15 +185,19 @@ export function normalize(stored, live = null) {
     if (!b || typeof b.machine !== "string" || !b.machine) continue;
     if (live && !live.has(pane)) continue;
     const argv = Array.isArray(b.argv) && b.argv.length && b.argv.every((w) => typeof w === "string") ? b.argv : null;
-    out[pane] = { machine: b.machine, folder: typeof b.folder === "string" && b.folder ? b.folder : null, ...(argv ? { argv } : {}) };
+    const terminal = typeof b.terminal === "string" && b.terminal ? b.terminal : null;
+    out[pane] = { machine: b.machine, folder: typeof b.folder === "string" && b.folder ? b.folder : null, ...(argv ? { argv } : {}), ...(terminal ? { terminal } : {}) };
   }
   return out;
 }
 
-/** The bridges with this pane on `machine` added (with the program that reached it), and the panes that went dropped. */
-export const remember = (stored, pane, machine, folder, live, argv = null) => ({
+/**
+ * The bridges with this pane on `machine` added (with the program that reached it, or the terminal it shows), and the
+ * panes that went dropped.
+ */
+export const remember = (stored, pane, machine, folder, live, argv = null, terminal = null) => ({
   ...normalize(stored, live),
-  [pane]: { machine, folder: folder ?? null, ...(argv ? { argv } : {}) },
+  [pane]: { machine, folder: folder ?? null, ...(argv ? { argv } : {}), ...(terminal ? { terminal } : {}) },
 });
 
 /**
@@ -169,10 +211,10 @@ export const reconnectLine = (bridge) =>
 export const bridgeOf = (stored, pane) => normalize(stored)[pane] ?? null;
 
 /**
- * Whether a bridge pane lost its machine: Herdr gives a terminal lost to a reboot or a core restart a shell in its
- * last folder, and never runs the bridge program again, so a bridge pane running a shell is one to reconnect.
+ * Whether a bridge pane lost its machine: one reached from the tab's machine runs a shell again after a reboot or a
+ * core restart, and one reached from this computer has no terminal left to show, so either is one to reconnect.
  */
-export const lost = (bridge, pane) => Boolean(bridge && pane?.program?.shell);
+export const lost = (bridge, pane) => Boolean(bridge && !bridge.terminal && pane?.program?.shell);
 
 /**
  * The right-click menu of a terminal, as Herdr's own has it plus the splits onto another machine. `inTab`: the terminal
@@ -192,7 +234,7 @@ export function paneItems({ pane, terminal, inTab, parent = null, toProgram = fa
       "separator",
       { label: "Zoom", icon: "maximize", run: ["pane.zoom", { pane }] },
     );
-    if (bridge && reconnect) items.push({ label: `Reconnect to ${bridge.machine}`, icon: "refresh-cw", command: `split:again|${pane}` });
+    if (bridge && reconnect) items.push({ label: `Reconnect to ${machineWords(bridge.machine)}`, icon: "refresh-cw", command: `split:again|${pane}` });
   }
   if (terminal) {
     items.push(
@@ -211,7 +253,7 @@ export function paneItems({ pane, terminal, inTab, parent = null, toProgram = fa
  * when it isn't the pane's own), then the pane's own machine, then this computer when the pane is on another one, then
  * each other machine with its state when it isn't connected. `origin` is the machine the pane's tab lives on (null: this
  * computer). `direction` null lists both directions, each under its own heading. It ends with Add a machine… (Herdr's
- * own dialog), and from another machine's pane the form that says how it reaches the others.
+ * own dialog) and the form that says how this computer reaches the others.
  */
 export function machineItems(direction, pane, machines, origin = null, thread = null) {
   const to = (dir, target) => `split:to|${dir}|${pane}|${target}`;
@@ -233,7 +275,7 @@ export function machineItems(direction, pane, machines, origin = null, thread = 
   const notes = [
     "separator",
     { label: "Add a machine…", icon: "plus", run: ["mod.open", { name: "machine-add" }] },
-    ...(origin ? [{ label: `How ${origin} reaches the others…`, icon: "route", command: `split:route|${dir}|${pane}` }] : []),
+    { label: "How this computer reaches the others…", icon: "route", command: `split:route|${dir}|${pane}` },
   ];
   if (direction) return [...section(direction), ...notes];
   return [{ info: true, label: "Split right on" }, ...section("right"), "separator", { info: true, label: "Split down on" }, ...section("down"), ...notes];

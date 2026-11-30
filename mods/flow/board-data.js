@@ -26,7 +26,7 @@ export const colorOf = (name) => COLORS[name] ?? COLORS.default;
 /** The data sources in a `notion-fetch` answer's text: `[{ url, name, schema }]`, each with its schema read. */
 export function parseSources(text) {
   const out = [];
-  const re = /<data-source url="\{\{(collection:\/\/[0-9a-f-]+)\}\}">([\s\S]*?)<\/data-source>/g;
+  const re = /<data-source url="(?:\{\{)?(collection:\/\/[0-9a-f-]+)(?:\}\})?">([\s\S]*?)<\/data-source>/g;
   for (const m of String(text ?? "").matchAll(re)) {
     const state = /<data-source-state>\s*(\{[\s\S]*?\})\s*<\/data-source-state>/.exec(m[2]);
     let parsed = null;

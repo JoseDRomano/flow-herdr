@@ -34,8 +34,9 @@ light). Type is Geist for the UI and Geist Mono 14 for terminals.
       head. The hidden **side panel**, 440px (280–900), sits on the right, a bordered card holding Show, Review,
       Runbook, Files, Changes and the side browser, with a 44px activity bar of their icons.
     - **GitLab, Notion, Runbook, To-do, Meetings, Monitor, Routines, Mail**: one full card each. Notion's is a
-      page list beside the page: its databases as kanban boards, inline ones drawn inside the page, cards moving
-      between columns, done columns behind `d`.
+      page list beside the page, hidden and shown with `s`: the page with its icon and title, properties and content,
+      its databases as kanban boards, inline ones drawn inside the page, cards moving between columns, done columns
+      behind `d`.
 - **Status bar**, 34px across the window on `chrome`: the agents by stage (each a click), the focused agent's branch
   and links, queued prompts, agents to resume, and the hub's state while it doesn't answer.
 - **Queue drawer**, floating on the left edge near the bottom, a 44px peek: prompts queued for an agent, shown only
@@ -51,10 +52,10 @@ in `keys.json` under `layout:flow`). Flow differs in four ways:
 - After a cockpit update, Flow shows what changed and the new options, and offers no layout to try.
 - Flow settings' Look tab shows the three Flow looks alone, and sessions cockpit drives without a terminal are listed but
   can't be opened: Flow has no chat to read them in.
-- A split onto another machine (a terminal's right-click **Split right on…** / **Split down on…**) is opened from the
-  tab's own machine as `flow.json`'s `routes` say: `hc run --on` from this computer by default, ssh, an ssh jump or
-  any command from elsewhere (see the README). With no route from another machine, Flow asks that machine's hc, and a
-  toast says what to add when it doesn't know the target.
+- A split onto another machine (a terminal's right-click **Split right on…** / **Split down on…**) always runs from
+  this computer, never from the tab's machine: `hc run --on` by default, or this computer's ssh, ssh jump or command
+  route in `flow.json`. From a tab on another machine the pane shows that terminal. With no usable route, Flow asks for
+  one (see the README).
 
 ## Built from
 

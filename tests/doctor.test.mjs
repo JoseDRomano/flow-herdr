@@ -307,7 +307,7 @@ test("the sheet opens on Flow, its old names still open their tab, and its link 
   f.doctor.openSettings();
   f.doctor.openSettings({ tab: "health" });
   assert.deepEqual(plain(f.opened.map((o) => [o.kind, o.key, o.props])), [["window", "flow-settings", { app: "settings", tab: null, person: false }], ["window", "flow-settings", { app: "settings", tab: "health", person: false }]]);
-  assert.deepEqual([f.doctor.sheetWidth({ width: 1600 }), f.doctor.sheetWidth({ width: 760 }), f.doctor.sheetWidth({ width: 200 }), f.doctor.sheetWidth(null)], [860, 728, 320, 860], "it fits a narrow window");
+  assert.deepEqual([f.doctor.sheetWidth({ width: 1600 }), f.doctor.sheetWidth({ width: 760 }), f.doctor.sheetWidth({ width: 200 }), f.doctor.sheetWidth(null)], [900, 728, 320, 900], "it fits a narrow window");
   assert.equal((await sheet(f)).s.tab, "flow", "the sheet opens on Flow's overview");
   assert.equal((await sheet(f, { tab: "agents" })).s.tab, "agents");
   assert.equal((await sheet(f, { tab: "layout" })).s.tab, "look", "the Layout tab it had is Look");
@@ -998,12 +998,20 @@ test("the Flow tab draws the window, its figures and its doors, and the rail rea
   for (const w of ["The Flow window", "Home", "Work", "Review", "Panel", "Threads", "Open threads", "Everyday keys", "At hand", "New thread", "Add machine", "Connect GitLab", "Usage", "1 failing"]) assert.ok(words.includes(w), w);
   // The rail: seven doors, with the health count.
   const rail = f.words(s.nav(k, false));
-  for (const w of ["Flow", "Look", "Agents", "Work", "Data", "Health", "Advanced", "The window at a glance", "Cockpit options Flow does not use"]) assert.ok(rail.includes(w), w);
+  for (const w of ["Flow", "Look", "Agents", "Work", "Data", "Health", "Advanced", "The window at a glance", "Cockpit's other options"]) assert.ok(rail.includes(w), w);
   assert.ok(rail.includes("2"), "two checks to look at");
+  assert.ok(rail.includes("Switch tabs") && rail.includes("Close"), "the rail keeps its keys at hand");
+  const agents = f.flat(s.nav(k, false)).find((el) => el?.made?.some(([name, id]) => name === "id" && id === "settings-nav-agents"));
+  assert.ok(!f.words(agents).some((w) => /^\d+$/.test(w)), "the Agents tab, not the rail, counts installed agents");
   assert.ok(f.words(s.nav(k, true)).includes("Advanced"), "the narrow rail keeps every name");
   const work = f.flat(s.nav(k, false)).find((el) => el?.made?.some(([name, id]) => name === "id" && id === "settings-nav-work"));
   work.made.find(([name]) => name === "on_click")[1]({}, cx);
   assert.equal(s.tab, "work");
+  assert.ok(f.flat(s.nav(k, false)).some((el) => el?.made?.some(([name, id]) => name === "id" && id === "settings-condition")), "the rail's foot keeps the window's condition in sight");
+  const lookKey = f.flat(s.nav(k, false)).find((el) => el?.made?.some(([name, id]) => name === "id" && id === "settings-key-look"));
+  assert.ok(lookKey, "the rail's foot draws its number keys");
+  lookKey.made.find(([name]) => name === "on_click")[1]({}, cx);
+  assert.equal(s.tab, "look", "a number key in the foot switches tabs");
   const health = s.flowEl(k).flatMap((row) => f.flat(row)).find((el) => el?.made?.some(([name, id]) => name === "id" && id === "flow-stat-health"));
   health.made.find(([name]) => name === "on_click")[1]({}, cx);
   assert.equal(s.tab, "health", "a figure opens the tab it counts");

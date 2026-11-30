@@ -509,8 +509,8 @@ const WINDOW = {
   "folder:": (arg, _cx, ctx) => folderCommand(arg, Boolean(ctx.person)),
   // A pane's splits onto another machine (termmenu.js): `split:on|<right|down>|<pane>` opens the dropdown of machines;
   // `to|<direction>|<pane>|<machine|local>` splits there and `again|<pane>` reconnects a bridge pane, on the person's pick only;
-  // `route|<direction|none>|<pane>` opens the form that says how the pane's machine reaches the others, the same.
-  "split:": (arg, _cx, ctx) => splitCommand(arg, Boolean(ctx.person)),
+  // `route|<direction|none>|<pane>` opens the form that says how this computer reaches the others, the same.
+  "split:": (arg, cx, ctx) => splitCommand(arg, Boolean(ctx.person), cx),
 };
 
 const DIRECTIONS = new Set(["right", "down"]);
@@ -518,12 +518,12 @@ const DIRECTIONS = new Set(["right", "down"]);
 const FORM_DIRECTIONS = new Set([...DIRECTIONS, "none"]);
 
 /** Runs a pane's split command from its menus; only opening the dropdown goes without the person's pick. */
-function splitCommand(arg, person) {
+function splitCommand(arg, person, cx) {
   const [verb, ...rest] = arg.split("|");
   if (verb === "on" && DIRECTIONS.has(rest[0]) && rest[1]) return void openMachineMenu(rest[0], rest[1]);
   if (!person) return;
-  if (verb === "to" && DIRECTIONS.has(rest[0]) && rest[1] && rest[2]) void splitOnto(rest[0], rest[1], rest.slice(2).join("|"));
-  else if (verb === "again" && rest[0]) void reconnect(rest[0]);
+  if (verb === "to" && DIRECTIONS.has(rest[0]) && rest[1] && rest[2]) cx.spawn(async (cx) => splitOnto(rest[0], rest[1], rest.slice(2).join("|"), cx));
+  else if (verb === "again" && rest[0]) cx.spawn(async (cx) => reconnect(rest[0], cx));
   else if (verb === "route" && FORM_DIRECTIONS.has(rest[0]) && rest[1]) void openRouteForm(rest[0], rest.slice(1).join("|"));
 }
 

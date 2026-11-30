@@ -15,7 +15,7 @@ import { versions, checkNow, versionLine, openUpdate } from "./update.js";
 import { shownLayout } from "./screens.js";
 import { openGitlabForm, readGitlab, GITLAB_SHARED } from "./gitlab-form.js";
 import { SECTIONS } from "./gitlab.js";
-import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, Badge, Skeleton, Spinner, Toaster, Mono, AlertDialog, Toggle, AgentLogo, Pills, TextField, viewport } from "./ui.js";
+import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, Badge, Skeleton, Spinner, Toaster, Mono, AlertDialog, Toggle, AgentLogo, Pills, TextField, viewport, SegBar } from "./ui.js";
 import { THREADS } from "./threads.js";
 
 // A Herdr without ScrollHandle still draws the sheet; j/k then move without scrolling.
@@ -65,16 +65,32 @@ const CHECKS_MS = 90_000;
 /** The tabs in order, by their number key: Flow's own, then the cockpit options it uses, then everything else. */
 const TABS = ["flow", "look", "agents", "work", "data", "health", "advanced"];
 
+/** The wide layout's left rail: room for a section's name, its hint and a count on one line. */
+const RAIL = 248;
+
 /** The left rail: what each tab is for, in the order it lists them. */
 const NAV = [
   { id: "flow", label: "Flow", icon: "layout-dashboard", hint: "The window at a glance" },
   { id: "look", label: "Look", icon: "palette", hint: "Flow, Mist and Daylight" },
-  { id: "agents", label: "Agents", icon: "bot", hint: "Who runs, and how they are named" },
-  { id: "work", label: "Work", icon: "workflow", hint: "Threads, prompts, briefs and apps" },
+  { id: "agents", label: "Agents", icon: "bot", hint: "Who runs, and their names" },
+  { id: "work", label: "Work", icon: "workflow", hint: "Threads, prompts and apps" },
   { id: "data", label: "Data", icon: "server", hint: "GitHub, CI, GitLab and the rest" },
-  { id: "health", label: "Health", icon: "shield-check", hint: "Checks, fixes and getting started" },
-  { id: "advanced", label: "Advanced", icon: "sliders-horizontal", hint: "Cockpit options Flow does not use" },
+  { id: "health", label: "Health", icon: "shield-check", hint: "Checks, fixes and setup" },
+  { id: "advanced", label: "Advanced", icon: "sliders-horizontal", hint: "Cockpit's other options" },
 ];
+
+/** The rail's groups, in the order they read, each with the tabs it holds. */
+const NAV_GROUPS = [
+  { label: "Window", ids: ["flow", "look"] },
+  { label: "Agents and work", ids: ["agents", "work", "data"] },
+  { label: "System", ids: ["health", "advanced"] },
+];
+
+/** The rail's vertical rhythm: a group label, a tab's row, and the space between groups. */
+const NAV_LABEL = 24;
+const NAV_ROW = 52;
+const NAV_GAP = 10;
+const NAV_STEP = 2;
 
 /** The Flow layout the Look tab offers, with what it is for in a few plain lines and the colours that set it apart. */
 export const LAYOUT_CHOICES = [
@@ -179,8 +195,9 @@ export function isDark(color) {
 /** A layout's picture for the window's theme, as `image()` takes it from the Herdr app's home. */
 export const layoutPicture = (name, dark) => `mods/flow/layouts/${name}-${dark ? "dark" : "light"}.png`;
 
-/** The sheet's width: 860 px, or the window's width less a margin on each side when it is narrower. */
-export const sheetWidth = (window = viewport()) => (window?.width ? Math.max(320, Math.min(860, Math.floor(window.width) - 32)) : 860);
+/** The sheet's width: 900 px, or the window's width less a margin on each side when it is narrower. */
+const SHEET = 900;
+export const sheetWidth = (window = viewport()) => (window?.width ? Math.max(320, Math.min(SHEET, Math.floor(window.width) - 32)) : SHEET);
 
 /**
  * Opens Flow settings: a window over the cockpit, on `tab` when given (flow, look, agents, work, data, health,
@@ -1365,6 +1382,7 @@ export default class Settings {
             .overflow_hidden()
             .border_1()
             .border_color(k.border)
+            .bg(k.muted)
             .child(image(layoutPicture(l.name, dark)).w(picW).h(picH)),
         )
         .child(
@@ -1424,7 +1442,7 @@ export default class Settings {
       .child(
         v_flex()
           .gap(4)
-          .child(div().text_size(TEXT.lg).font_semibold().text_color(k.foreground).child("Three looks, one Flow"))
+          .child(div().text_size(TEXT.xl).font_semibold().text_color(k.foreground).child("Three looks, one Flow"))
           .child(div().whitespace_normal().text_size(TEXT.sm).text_color(k.mutedFg).child("The same threads, agents, apps and hub in three moods, each in light and dark. Switching keeps everything where it was.")),
       )
       .children(LAYOUT_CHOICES.map(card));
@@ -1567,6 +1585,7 @@ export default class Settings {
     const failing = this.report?.summary?.fail ?? 0;
     const warn = this.report?.summary?.warn ?? 0;
     const health = !this.report ? "Checking…" : failing ? `${failing} failing` : warn ? `${warn} to look at` : "All clear";
+    const healthTone = failing ? k.destructive : this.report && warn ? k.warning : this.report ? k.success : null;
     const content = this.contentWidth();
     const perRow = content < 520 ? 2 : 4;
     const statW = Math.floor((content - (perRow - 1) * 8) / perRow);
@@ -1587,14 +1606,14 @@ export default class Settings {
           this.stat(k, { id: "look", icon: "palette", label: "Look", value: current.title, go: "look", width: statW }),
           this.stat(k, { id: "agents", icon: "bot", label: "Agents installed", value: this.report ? installed : "…", go: "agents", width: statW }),
           this.stat(k, { id: "threads", icon: "git-branch", label: "Open threads", value: threads, go: "work", width: statW }),
-          this.stat(k, { id: "health", icon: failing ? "triangle-alert" : "circle-check", label: "Health", value: health, go: "health", tone: failing ? k.destructive : !this.report ? null : k.success, width: statW }),
+          this.stat(k, { id: "health", icon: failing ? "triangle-alert" : warn ? "triangle-alert" : "circle-check", label: "Health", value: health, go: "health", tone: healthTone, width: statW }),
         ]),
     ];
     const shortcuts = this.settingsCard(k, {
       id: "flow-keys",
       icon: "keyboard",
       title: "Everyday keys",
-      description: "The few worth knowing before the rest.",
+      description: "The few worth knowing.",
       action: Button("flow-keys-all", { label: "All keys", icon: "command", variant: "outline", size: "sm", tooltip: "The window's keys, by what they do", onClick: () => run("flow.keys") }),
       children: [
         v_flex()
@@ -1643,20 +1662,187 @@ export default class Settings {
 
   /** The room the tab's content has, after the rail and the body's margins. */
   contentWidth() {
-    const w = this.width ?? 860;
-    return Math.max(240, w - (w < 720 ? 28 : 254));
+    const w = this.width ?? SHEET;
+    return Math.max(240, w - (w < 720 ? 28 : RAIL + 44));
+  }
+
+  /** What the open tab is showing right now, a line under its name: real state, not a slogan. */
+  sectionState(id, k) {
+    const report = this.report;
+    const failing = report?.summary?.fail ?? 0;
+    const warn = report?.summary?.warn ?? 0;
+    const agents = report?.agents ?? [];
+    const installed = agents.filter((a) => a.installed).length;
+    const threads = shared(THREADS) ?? {};
+    const open = Object.keys(threads.threads ?? {}).length;
+    const resolved = (threads.resolved ?? []).length;
+    const unseen = (tab) => (this.options ?? []).filter((o) => !o.seen && this.optionList(tab).includes(o)).length;
+    const current = LAYOUT_CHOICES.find((l) => l.name === shownLayout()) ?? LAYOUT_CHOICES[0];
+    if (id === "health") {
+      if (String(this.hubState).startsWith("error")) return { text: "The hub is not answering", tone: k.destructive };
+      if (!report) return { text: this.error ? "The checks did not run" : "Reading checks…", tone: null };
+      const others = (report.checks ?? []).filter((c) => !["pass", "warn", "fail"].includes(c.status)).length;
+      const trouble = [failing ? `${failing} failing` : null, warn ? `${warn} warning${warn === 1 ? "" : "s"}` : null, others ? `${others} to look at` : null].filter(Boolean);
+      return trouble.length ? { text: trouble.join(" · "), tone: failing ? k.destructive : k.warning } : { text: "Every check passes", tone: k.success };
+    }
+    if (id === "flow") {
+      const line = `${open} open thread${open === 1 ? "" : "s"}`;
+      return { text: report ? `${line} · ${installed} installed` : line, tone: null };
+    }
+    if (id === "look") return { text: `${current.title} · ${isDark(k.paper) ? "dark" : "light"}`, tone: null };
+    if (id === "agents") {
+      if (!report) return { text: "Reading agents…", tone: null };
+      if (!agents.length) return { text: "No agents found yet", tone: null };
+      return { text: `${installed} installed${agents.length > installed ? ` · ${agents.length - installed} to add` : ""}`, tone: agents.length > installed ? k.warning : null };
+    }
+    if (id === "work") return { text: `${open} open · ${resolved} resolved`, tone: null };
+    if (id === "data") {
+      const gitlab = shared(GITLAB_SHARED);
+      return { text: gitlab?.host ? `GitLab · ${gitlab.host}` : "GitLab not connected", tone: null };
+    }
+    const all = this.options;
+    const placed = all ? all.filter((o) => !PLACED.has(o.key)).length : null;
+    const fresh = unseen("advanced");
+    return { text: placed === null ? "Reading options…" : `${placed} cockpit option${placed === 1 ? "" : "s"}${fresh ? ` · ${fresh} new` : ""}`, tone: null };
+  }
+
+  /** The rail's foot: the window's condition, the number keys, and the two keys that switch or close. */
+  railFoot(k) {
+    const report = this.report;
+    const down = String(this.hubState).startsWith("error");
+    const fail = report?.summary?.fail ?? 0;
+    const warn = report?.summary?.warn ?? 0;
+    const problems = (report?.checks ?? []).filter((c) => c.status !== "pass").length + (down ? 1 : 0);
+    const health = this.sectionState("health", k);
+    const tone = down || fail ? k.destructive : warn || problems ? k.warning : report ? k.success : k.mutedFg;
+    const counts = { pass: 0, warn: 0, fail: 0, other: 0 };
+    for (const c of report?.checks ?? []) counts[c.status === "pass" ? "pass" : c.status === "warn" ? "warn" : c.status === "fail" ? "fail" : "other"] += 1;
+    const parts = [
+      { value: counts.pass, color: k.success, label: `${counts.pass} pass` },
+      { value: counts.warn, color: k.warning, label: `${counts.warn} warn` },
+      { value: counts.fail, color: k.destructive, label: `${counts.fail} fail` },
+      { value: counts.other, color: alpha(k.mutedFg, 0.5), label: `${counts.other} other` },
+    ];
+    return v_flex()
+      .flex_none()
+      .gap(7)
+      .px(9)
+      .pt(6)
+      .pb(8)
+      .border_t_1()
+      .border_color(k.border)
+      .child(
+        v_flex()
+          .id("settings-condition")
+          .gap(6)
+          .mx(-6)
+          .p(6)
+          .rounded(RADIUS.md)
+          .cursor_pointer()
+          .hover((s) => s.bg(alpha(k.foreground, 0.04)))
+          .tooltip("Health: checks, fixes and getting started")
+          .on_click((_e, cx) => (this.show("health"), cx.notify()))
+          .child(
+            h_flex()
+              .gap(6)
+              .items_center()
+              .child(
+                div()
+                  .size(6)
+                  .flex_none()
+                  .rounded(3)
+                  .bg(tone)
+                  .when(down || fail > 0, (e) => e.loop("opacity", { from: 0.4, to: 1, period: 2200, easing: "ease-in-out" })),
+              )
+              .child(div().flex_1().min_w(0).truncate().text_size(TEXT.xs).text_color(down || fail ? tone : k.mutedFg).child(health.text))
+              .child(Icon("arrow-right", { size: 12, color: k.dim })),
+          )
+          .child(SegBar("settings-condition-bar", parts, { h: 3 })),
+      )
+      .child(
+        h_flex()
+          .items_center()
+          .justify_between()
+          .child(div().text_size(10).font_medium().text_color(k.mutedFg).child("Switch tabs"))
+          .child(div().text_size(10).text_color(k.mutedFg).child("1–7")),
+      )
+      .child(
+        h_flex()
+          .gap(4)
+          .flex_none()
+          .children(
+            NAV.map((n, i) => {
+              const on = this.tab === n.id;
+              return h_flex()
+                .id(`settings-key-${n.id}`)
+                .flex_1()
+                .h(22)
+                .items_center()
+                .justify_center()
+                .rounded(5)
+                .border_1()
+                .border_color(on ? k.ring : k.border)
+                .when(on, (e) => e.bg(k.ring).text_color(k.primaryFg))
+                .when(!on, (e) => e.bg(alpha(k.foreground, 0.03)).text_color(k.mutedFg))
+                .cursor_pointer()
+                .hover((s) => s.border_color(k.ring))
+                .tooltip(n.label)
+                .on_click((_e, cx) => (this.show(n.id), cx.notify()))
+                .text_size(10)
+                .font_medium()
+                .child(String(i + 1));
+            }),
+          ),
+      )
+      .child(
+        h_flex()
+          .gap(6)
+          .items_center()
+          .child(div().flex_1())
+          .child(Kbd("esc"))
+          .child(div().text_size(TEXT.xs).text_color(k.mutedFg).child("Close")),
+      );
   }
 
   /** The left rail wide, a wrap of small tabs when the window is narrow. */
   nav(k, narrow) {
-    const installed = (this.report?.agents ?? []).filter((a) => a.installed).length;
+    const failing = this.report?.summary?.fail ?? 0;
+    const urgent = failing > 0 || String(this.hubState).startsWith("error");
     const problems = (this.report?.checks ?? []).filter((c) => c.status !== "pass").length + (String(this.hubState).startsWith("error") ? 1 : 0);
     const unseen = (id) => (this.options ?? []).filter((o) => !o.seen && this.optionList(id).includes(o)).length;
-    const count = (id) => (id === "agents" ? (this.report ? installed : null) : id === "health" ? (this.report ? problems : null) : ["work", "data", "advanced"].includes(id) ? unseen(id) || null : null);
+    // A number only where it asks for attention: checks to look at, and options not yet seen. Agents' count lives in the tab.
+    const count = (id) => (id === "health" ? (this.report ? problems : null) : ["work", "data", "advanced"].includes(id) ? unseen(id) || null : null);
+    const why = (id, number) => (id === "health" ? `${number} to look at` : `${number} new option${number === 1 ? "" : "s"}`);
+    const tone = (id, number) => (id !== "health" ? k.mutedFg : urgent ? k.destructive : number ? (k.warning ?? k.destructive) : k.mutedFg);
     const item = (n) => {
       const active = this.tab === n.id;
       const number = count(n.id);
-      const tone = n.id === "health" && number ? k.destructive : k.mutedFg;
+      const state = this.sectionState(n.id, k);
+      const label = () =>
+        div()
+          .flex_1()
+          .min_w(0)
+          .truncate()
+          .text_size(TEXT.sm)
+          .text_color(active ? k.foreground : k.mutedFg)
+          .when(active, (e) => e.font_semibold())
+          .when(!active, (e) => e.font_medium())
+          .child(n.label);
+      const digits = () =>
+        h_flex()
+          .h(18)
+          .min_w(18)
+          .px(6)
+          .flex_none()
+          .items_center()
+          .justify_center()
+          .rounded(9)
+          .bg(alpha(tone(n.id, number), 0.15))
+          .text_size(10)
+          .font_semibold()
+          .text_color(tone(n.id, number))
+          .child(String(number));
+      const tip = `${n.hint}${number ? ` · ${why(n.id, number)}` : ""}`;
       if (narrow) {
         return h_flex()
           .id(`settings-nav-${n.id}`)
@@ -1667,40 +1853,95 @@ export default class Settings {
           .items_center()
           .rounded(RADIUS.md)
           .cursor_pointer()
-          .bg(active ? k.selected : k.background)
-          .border_1()
-          .border_color(active ? k.border : k.background)
-          .hover((s) => s.bg(k.muted))
+          .when(active, (e) => e.bg(k.selected).border_1().border_color(alpha(k.ring, 0.24)).shadow_xs())
+          .when(!active, (e) => e.hover((s) => s.bg(alpha(k.foreground, 0.05))))
           .on_click((_e, cx) => (this.show(n.id), cx.notify()))
-          .child(Icon(n.icon, { size: 13, color: active ? k.foreground : k.mutedFg }))
-          .child(div().text_size(TEXT.sm).font_medium().text_color(active ? k.foreground : k.mutedFg).child(n.label))
-          .when(Boolean(number), (e) => e.child(div().text_size(TEXT.xs).text_color(tone).child(String(number))));
+          .tooltip(tip)
+          .child(Icon(n.icon, { size: 13, color: active ? k.ring : k.mutedFg }))
+          .child(div().text_size(TEXT.sm).when(active, (e) => e.font_semibold()).when(!active, (e) => e.font_medium()).text_color(active ? k.foreground : k.mutedFg).child(n.label))
+          .when(Boolean(number), (e) => e.child(digits()));
       }
       return v_flex()
         .id(`settings-nav-${n.id}`)
-        .gap(0)
+        .h(NAV_ROW)
+        .flex_none()
+        .justify_center()
+        .gap(2)
         .px(9)
-        .py(7)
+        .py(6)
         .rounded(RADIUS.md)
         .cursor_pointer()
-        .bg(active ? k.selected : k.background)
-        .border_1()
-        .border_color(active ? k.border : k.background)
-        .hover((s) => s.bg(k.muted))
+        .when(active, (e) => e.bg(k.selected).border_1().border_color(alpha(k.ring, 0.24)).shadow_sm())
+        .when(!active, (e) => e.hover((s) => s.bg(alpha(k.foreground, 0.045))))
         .on_click((_e, cx) => (this.show(n.id), cx.notify()))
+        .tooltip(tip)
         .child(
           h_flex()
-            .gap(8)
+            .gap(9)
             .items_center()
-            .child(Icon(n.icon, { size: 14, color: active ? k.foreground : k.mutedFg }))
-            .child(div().flex_1().min_w(0).truncate().text_size(TEXT.sm).font_medium().text_color(active ? k.foreground : k.mutedFg).child(n.label))
-            .when(Boolean(number), (e) => e.child(div().text_size(TEXT.xs).font_medium().text_color(tone).child(String(number)))),
-        )
-        .child(div().pl(22).truncate().text_size(10).text_color(k.dim).child(n.hint));
+            .child(
+              div()
+                .size(26)
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(7)
+                .when(active, (e) => e.bg(alpha(k.ring, 0.15)).border_1().border_color(alpha(k.ring, 0.3)))
+                .when(!active, (e) => e.bg(alpha(k.foreground, 0.04)))
+                .child(Icon(n.icon, { size: 15, color: active ? k.ring : k.mutedFg })),
+            )
+            .child(
+              v_flex()
+                .flex_1()
+                .min_w(0)
+                .gap(1)
+                .child(label())
+                .when(!active, (e) => e.child(div().truncate().text_size(TEXT.xs).text_color(k.mutedFg).child(n.hint)))
+                .when(active, (e) =>
+                  e.child(
+                    h_flex()
+                      .gap(5)
+                      .items_center()
+                      .min_w(0)
+                      .child(div().size(5).flex_none().rounded(3).bg(state.tone ?? alpha(k.mutedFg, 0.65)))
+                      .child(div().min_w(0).truncate().text_size(TEXT.xs).text_color(state.tone ?? k.mutedFg).child(state.text)),
+                  ),
+                ),
+            )
+            .when(Boolean(number), (e) => e.child(digits())),
+        );
     };
-    return narrow
-      ? h_flex().id("settings-nav").w_full().flex_none().flex_wrap().gap(4).p(8).border_b_1().border_color(k.border).children(NAV.map(item))
-      : v_flex().id("settings-nav").w(210).flex_none().h_full().gap(2).p(10).border_r_1().border_color(k.border).children(NAV.map(item));
+    if (narrow) return h_flex().id("settings-nav").w_full().flex_none().flex_wrap().gap(4).p(8).border_b_1().border_color(k.border).children(NAV.map(item));
+    const rows = [];
+    for (const [i, group] of NAV_GROUPS.entries()) {
+      rows.push(
+        div()
+          .h(NAV_LABEL)
+          .px(9)
+          .pt(7)
+          .text_size(10)
+          .font_medium()
+          .text_color(k.mutedFg)
+          .when(i > 0, (e) => e.mt(NAV_GAP))
+          .child(group.label.toUpperCase()),
+      );
+      for (const id of group.ids) {
+        const n = NAV.find((x) => x.id === id);
+        if (n) rows.push(item(n));
+      }
+    }
+    return v_flex()
+      .id("settings-nav")
+      .w(RAIL)
+      .flex_none()
+      .h_full()
+      .p(10)
+      .bg(alpha(k.muted, 0.45))
+      .border_r_1()
+      .border_color(k.border)
+      .child(v_flex().flex_1().min_h(0).gap(NAV_STEP).overflow_y_scrollbar().children(rows))
+      .child(this.railFoot(k));
   }
 
   /** The Agents tab: who new work starts, how agents are named, and the roster this machine runs. */
@@ -1900,7 +2141,9 @@ export default class Settings {
   render(cx) {
     const k = tokens();
     const line = versionLine(this.v, { checking: this.checking });
-    const narrow = (this.width ?? 860) < 720;
+    const narrow = (this.width ?? SHEET) < 720;
+    // The sheet's own mark follows the section in front, so the header says where you are before the body does.
+    const section = NAV.find((n) => n.id === this.tab) ?? NAV[0];
     // The body's rows are the scroll area's own children, so j/k can bring the selected check or option into view.
     this.rowAt = {};
     const rows =
@@ -1953,7 +2196,7 @@ export default class Settings {
           .items_center()
           .border_b_1()
           .border_color(k.border)
-          .child(h_flex().size(32).flex_none().rounded(RADIUS.lg).items_center().justify_center().border_1().border_color(k.border).bg(k.muted).child(Icon("sliders-horizontal", { size: 16, color: k.foreground })))
+          .child(h_flex().size(32).flex_none().rounded(RADIUS.lg).items_center().justify_center().border_1().border_color(alpha(k.ring, 0.3)).bg(alpha(k.ring, 0.12)).child(Icon(section.icon, { size: 16, color: k.ring })))
           .child(
             v_flex()
               .flex_1()

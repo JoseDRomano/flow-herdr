@@ -29,7 +29,7 @@ export default class MachineForm {
     // A host that didn't answer is saved on a second press, as typed.
     this.unchecked = false;
     this.config = {};
-    this.host = InputState.new({ placeholder: "me@host, or a Host in that machine's ~/.ssh/config" });
+    this.host = InputState.new({ placeholder: "me@host, or a Host in this computer's ~/.ssh/config" });
     this.jump = InputState.new({ placeholder: "Jump host (optional)" });
     for (const input of [this.host, this.jump]) {
       input.on("change", (_e, cx) => {
@@ -116,7 +116,7 @@ export default class MachineForm {
     const next = setRoute(text ? JSON.parse(text) : {}, this.target, p.origin ?? null, sshRule(host, jump));
     await writeTextFile(routesPath(), `${JSON.stringify(next, null, 2)}\n`, text);
     this.close();
-    if (this.splits()) void splitOnto(p.direction, p.pane, this.target);
+    if (this.splits()) void splitOnto(p.direction, p.pane, this.target, cx);
   }
 
   render() {

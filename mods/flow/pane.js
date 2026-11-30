@@ -11,8 +11,8 @@ import { tokens, alpha, Button, Spinner, Icon, RADIUS, TEXT } from "./ui.js";
 import { openInEditor, editorLabel } from "./editor.js";
 import * as hub from "./hub.js";
 import { agentStatus } from "./fleet.js";
-import { BRIDGES, bridgeOf, lost } from "./bridge.js";
-import { openMachineMenu } from "./termmenu.js";
+import { BRIDGES, bridgeOf, lost, machineWords } from "./bridge.js";
+import { focusPane, openMachineMenu } from "./termmenu.js";
 
 function programIcon(p, size, color) {
   if (!p?.icon) return null;
@@ -62,7 +62,7 @@ export default class PaneHeader {
   }
 
   /** The machine a bridge pane reaches, as a chip; dimmed with a tooltip once it lost it (right-click to reconnect). */
-  machine(k, name, off) {
+  machine(k, name, off, hosted) {
     return h_flex()
       .id(`ph-machine-${props()?.pane}`)
       .flex_none()
@@ -76,7 +76,7 @@ export default class PaneHeader {
       .text_color(off ? k.dim : k.foreground)
       .child(Icon("server", { size: 11, color: off ? k.dim : k.mutedFg }))
       .child(div().max_w(140).truncate().child(name))
-      .tooltip(off ? `Lost ${name}: right-click the pane to reconnect` : `A shell on ${name}`);
+      .tooltip(off ? `Lost ${name}: right-click the pane to reconnect` : hosted && name !== "this computer" ? `A shell on ${name}, reached from this computer` : `A shell on ${name}`);
   }
 
   render() {
@@ -112,11 +112,11 @@ export default class PaneHeader {
       .border_color(k.border)
       .text_size(TEXT.sm)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
-      .on_click(() => run("pane.focus", { pane }))
+      .on_click(() => focusPane(pane))
       .when(Boolean(pic), (el) => el.child(pic))
       .child(div().flex_none().truncate().max_w(260).font_medium().text_color(k.foreground).child(name))
-      .when(Boolean(bridge), (el) => el.child(this.machine(k, bridge.machine, off)))
-      .child(div().flex_1().min_w(0).truncate().text_color(k.dim).child(folder(p.cwd)))
+      .when(Boolean(bridge), (el) => el.child(this.machine(k, machineWords(bridge.machine), off, Boolean(bridge.terminal))))
+      .child(div().flex_1().min_w(0).truncate().text_color(k.dim).child(folder(bridge?.folder ?? p.cwd)))
       .when(Boolean(p.branch) && !this.hovered, (el) => el.child(div().flex_none().truncate().max_w(180).text_size(TEXT.xs).text_color(k.mutedFg).child(p.branch)))
       .when(Boolean(st), (el) => el.child(st))
       .when(this.hovered, (el) => el.child(h_flex().flex_none().gap(2).items_center().children(actions)));

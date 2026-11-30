@@ -82,8 +82,8 @@ cockpit's whole config:
 - **Advanced**: the cockpit options Flow's own screens do not act on (Start work, cockpit Chat, and anything a later
   cockpit brings), still saved in `~/.config/cockpit/config.json` as you change them.
 
-Every option is in exactly one tab, and the rail's counts say how many agents are installed, how many checks need a
-look, and which tabs have options an update brought.
+Every option is in exactly one tab. The rail groups the tabs, says what the open one is doing under its name, counts
+what needs a look or is new, and keeps the window's health and the 1–7 keys at its foot.
 
 ## Threads
 
@@ -122,40 +122,40 @@ right-click takes it off the list. Spaces that aren't threads stay under **Other
 
 Right-click a terminal, then **Split right on…** or **Split down on…**, or use the server button in a pane's header, to
 open a pane on another machine in the same tab. Herdr runs a tab's panes on the tab's own machine, so the new pane is a
-terminal there that reaches the other machine and shows its shell (a bridge pane). How it gets there depends on where
-the tab lives:
+terminal there that shows the other machine's shell (a bridge pane). How it gets there depends on where the tab lives:
 
 - **A tab on this computer** uses `hc run --on <machine>`: every machine you added in Settings → Machines works.
-- **A tab on another machine** uses that machine's own `hc`, and that knows only the machines added *there*. Without a
-  route Flow asks it, and if it doesn't know the target, a toast says what to add.
+- **A tab on another machine** reaches the target from this computer too, never from the tab's machine: Flow starts
+  the terminal from here (`hc`, or this computer's route in `flow.json`) and shows it in the new pane. A split from
+  `acme-dev` onto `acme-build` connects this computer to `acme-build`, so `acme-dev` needs no way there.
 
 Routes live in `flow.json` in the Herdr home (`~/.config/herdr-app/flow.json`), keyed by the machine to reach, then by
-the machine the pane starts from (`local` is this computer, `*` any machine without a rule of its own):
+the machine the route starts from (`local` is this computer, `*` any machine without a rule of its own). Splits use
+this computer's route (`local`, else `*`):
 
 ```json
 {
   "routes": {
-    "acme-build": { "acme-dev": "ssh", "*": { "ssh": "build.acme.example", "jump": "bastion.acme.example" } },
-    "acme-db": { "acme-dev": { "argv": ["fly", "ssh", "console", "-a", "acme-db"] }, "acme-web": "hc:db" },
-    "local": { "acme-dev": "ssh:maya@laptop.acme.example" }
+    "acme-build": { "local": { "ssh": "build.acme.example", "jump": "bastion.acme.example" } },
+    "acme-db": { "local": { "argv": ["fly", "ssh", "console", "-a", "acme-db"] } }
   }
 }
 ```
 
-| Route | Runs on the pane's machine |
+| Route | Where it runs |
 | --- | --- |
-| `"hc"`, `"hc:<name>"` | `hc run --on <machine>`, when that machine's hc knows it (by another name with `:<name>`) |
-| `"ssh"`, `"ssh:<destination>"` | `ssh -t <destination>`, the machine's name by default (a Host of that machine's `~/.ssh/config` works) |
+| `"hc"`, `"hc:<name>"` | `hc run --on <machine>`, the default (by another name with `:<name>`) |
+| `"ssh"`, `"ssh:<destination>"` | `ssh -t <destination>`, the machine's name by default (a Host of this computer's `~/.ssh/config` works) |
 | `{"ssh": "<destination>", "jump": "<host>", "options": [...]}` | `ssh -t -J <host> <options> <destination>` |
 | `{"argv": [...]}` | that command; `{folder}` stands for the folder to start in |
 
 The pane starts in the same folder on the other machine when that folder exists there. Flow reads the file on each
-split, so a change applies at once. A bridge pane that Herdr gave a plain shell after a restart offers
-**Reconnect to <machine>** in its right-click menu, and reconnects the way it first got there.
+split, so a change applies at once. A bridge pane whose machine or terminal went away offers **Reconnect to <machine>**
+in its right-click menu, and reconnects the way it first got there.
 
-A bridge pane is a terminal on the tab's machine, so Herdr can't put a copied image on the other machine: `⌃V` reaches
-the program there, which finds no image in that machine's clipboard. To paste images into an agent on another machine,
-run it in a thread on that machine.
+A bridge pane reached by `hc` shows a terminal on the other machine, so images paste as they do in a thread there. One
+reached by ssh or a command of its own is a terminal here running that command, so it sees this computer's clipboard
+instead.
 
 ## GitLab
 
@@ -189,15 +189,18 @@ merges, retries or comments.
 The **Notion screen** (`⌘⌥2`, **Notion** in the palette, or its mark in the sidebar's app strip) reads Notion through
 cockpit's connector and Notion's hosted MCP server (`https://mcp.notion.com/mcp`), as the Notion account cockpit is
 signed in with. It lists your pinned pages and databases, favourites and recent pages, searches the workspace, and
-draws a page's content as Markdown. A database becomes its own kanban: its board view decides the columns (its status
-or select property) and the properties each card shows, and a page's inline databases are drawn in place, inside the
-page, so a project page shows its board where the board lives.
+draws a page whole: its icon and title, its properties, and its content as Notion writes it — headings, lists and
+to-dos, callouts, toggles, tables, code, columns, media and the pages it links to. A link to another Notion page opens
+it in Flow, not in the browser, and `esc` (or **Back**) returns to the page it came from. A database becomes its own
+kanban: its board view decides the columns (its status or select property) and the properties each card shows, and a
+page's inline databases are drawn in place, inside the page, so a project page shows its board where the board lives.
 
 A board is a working board, not a picture. Drag a card to another column, use the arrows that appear on it, or pick a
 column from its right-click menu. `a`, the board's **New task**, or a column's `+` adds a card; `d` shows and hides done
 cards; `p` pins the page or database, so the screen opens on it next time. `j`/`k` move the page list, a click opens a
-card's page in Flow, `⏎` opens the page or database in Notion, `/` searches, `r` reads again, and `esc` goes back.
-Moving and creating cards are the only writes: page content and properties stay read-only here.
+card's page in Flow, `⏎` opens the page or database in Notion, `/` searches, `s` (or the button beside the search)
+hides and shows the page list — Flow remembers the choice — `r` reads again, and `esc` goes back. Moving and creating
+cards are the only writes: page content and properties stay read-only here.
 
 Sign in the first time from the screen's **Sign in to Notion** button, or with
 `cockpit connector login https://mcp.notion.com/mcp`: cockpit keeps the login, so the screen and your agents share it.

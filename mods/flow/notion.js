@@ -1,6 +1,7 @@
 // The Notion screen: the person's pages, search results and their kanban boards, read and moved through Notion's hosted
-// MCP server with cockpit's connector. It draws a page's own inline databases as boards, and moves or adds cards; pages
-// themselves stay read-only here. Keys: j k to move, ⏎ to open in Notion, / to search, p to pin, r to read again.
+// MCP server with cockpit's connector. It draws a page's content and its own inline databases as boards, and moves or
+// adds cards; pages themselves stay read-only here. Keys: j k to move, ⏎ to open in Notion, / to search, s for the page
+// list, p to pin, r to read again.
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex, InputState } from "gpui-base";
@@ -11,7 +12,7 @@ import { take } from "./person.js";
 import {
   LIMITS, callArgs, loginArgs, listArgs, searchArgs, fetchArgs, rowsArgs, parseAnswer, errorOf,
   listItems, viewOf, boardOf, pinnedItems, pinItem, pinCurrent, doneColumn, openColumn,
-  shownColumns, withCards, withDone, moveInBoard, markdownOf,
+  shownColumns, withCards, withDone, moveInBoard, markdownOf, notionLink, sidebarOpen, withSidebar,
 } from "./notion-data.js";
 import {
   tokens, TEXT, RADIUS, Icon, Badge, Button, Chip, ListRow, PageHeader, SearchField, KeyHints, Empty, ErrorState,
@@ -37,6 +38,7 @@ export default class Notion {
     this.shown = null;
     this.detail = null;
     this.back = null;
+    this.history = [];
     this.loading = false;
     this.readAt = 0;
     this.listGen = 0;
@@ -51,6 +53,7 @@ export default class Notion {
     const config = shared(CONFIG);
     this.pins = pinnedItems(config);
     this.currentPin = typeof config?.current === "string" ? config.current : null;
+    this.listOpen = sidebarOpen(config);
     this.boardUI = new Map();
     this.shapes = new Map();
     this.drag = null;
@@ -127,6 +130,7 @@ export default class Notion {
     const config = shared(CONFIG);
     this.pins = pinnedItems(config);
     this.currentPin = typeof config?.current === "string" ? config.current : null;
+    this.listOpen = sidebarOpen(config);
     this.loading = true;
     if (this.status !== "live") this.status = "loading";
     const gen = ++this.listGen;
@@ -187,7 +191,13 @@ export default class Notion {
     if (!target) return;
     this.selected = keep ?? item;
     this.shown = item;
-    this.back = back;
+    if (back) {
+      if (this.history[this.history.length - 1] !== back) this.history.push(back);
+      this.back = back;
+    } else {
+      this.history = [];
+      this.back = null;
+    }
     this.pageShape = shape;
     this.adding = null;
     this.drag = null;
@@ -437,6 +447,21 @@ export default class Notion {
     setShared(CONFIG, pinCurrent(shared(CONFIG), key));
   }
 
+  /** Hides or shows the page list on the left, and remembers the choice for the next visit. */
+  toggleSidebar(cx) {
+    this.listOpen = !this.listOpen;
+    setShared(CONFIG, withSidebar(shared(CONFIG), this.listOpen));
+    cx.notify();
+  }
+
+  /** Shows the page list when a search needs its results, remembering that it is back. */
+  revealSidebar(cx) {
+    if (this.listOpen) return;
+    this.listOpen = true;
+    setShared(CONFIG, withSidebar(shared(CONFIG), true));
+    cx.notify();
+  }
+
   /** Pins the page or database on screen, or unpins it: a pinned one opens here when the screen comes back. */
   togglePin(cx) {
     const detail = this.detail;
@@ -586,6 +611,7 @@ export default class Notion {
   }
 
   move(cx, by) {
+    if (!this.listOpen) this.revealSidebar(cx);
     const all = this.items();
     if (!all.length) return;
     const at = all.findIndex((i) => i.key === this.selected?.key);
@@ -653,16 +679,32 @@ export default class Notion {
     cx.spawn(async () => hub.openUrl(url));
   }
 
+  /** Opens a Notion page or database a link in the page points at here, keeping the page it came from behind it. */
+  openLink(url, cx) {
+    if (!notionLink(url)) return false;
+    const target = String(url).trim().replace(/#.*$/, "");
+    if (target === this.detail?.url) return true;
+    this.searching = false;
+    this.handle.focus();
+    this.select(
+      { key: target, url: target, title: "(untitled)", type: /^collection:\/\//i.test(target) ? "database" : "page", icon: null, path: this.detail?.title ?? "" },
+      cx,
+      { back: this.detail ?? this.back, keep: this.selected },
+    );
+    return true;
+  }
+
   openSelected(cx) {
     this.open(this.detail?.url || this.shown?.url || this.selected?.url, cx);
   }
 
   backTo(cx) {
-    if (!this.back) return false;
+    const back = this.history.pop() ?? this.back;
+    if (!back) return false;
     this.detailGen += 1;
-    this.detail = this.back;
-    this.back = null;
-    this.shown = null;
+    this.detail = back;
+    this.back = this.history[this.history.length - 1] ?? null;
+    this.shown = back.url ? { key: back.url, url: back.url, title: back.title, type: back.kind === "database" ? "database" : "page", icon: back.icon ?? null } : null;
     cx.notify();
     return true;
   }
@@ -725,6 +767,7 @@ export default class Notion {
     switch (stroke) {
       case "/":
         this.searching = true;
+        this.revealSidebar(cx);
         this.query.focus();
         cx.notify();
         return true;
@@ -762,6 +805,9 @@ export default class Notion {
       }
       case "p":
         this.togglePin(cx);
+        return true;
+      case "s":
+        this.toggleSidebar(cx);
         return true;
       case "r":
       case "shift-r":
@@ -841,8 +887,10 @@ export default class Notion {
   detailHeader(k, cx) {
     const d = this.detail;
     if (!d) return null;
+    const page = d.kind === "page";
     const board = d.boardView?.name;
-    const description = [board ? `${board} board` : d.kind === "database" ? "Database" : d.kind === "page" ? "Page" : null, d.parent].filter(Boolean).join(" · ");
+    const heading = page ? [d.parent, d.title].filter(Boolean).join(" / ") || "Page" : d.title ?? "Notion";
+    const description = page ? null : [board ? `${board} board` : d.kind === "database" ? "Database" : null, d.parent].filter(Boolean).join(" · ");
     const pinned = this.isPinned(d);
     return h_flex()
       .h(54)
@@ -855,13 +903,13 @@ export default class Notion {
       .when(Boolean(this.back), (e) =>
         e.child(Button("notion-back", { label: "Back", icon: "chevron-left", variant: "ghost", size: "sm", tooltip: "Back  esc", onClick: (_e, cx) => this.backTo(cx) })),
       )
-      .child(this.iconEl(d, 20))
+      .when(!page, (e) => e.child(this.iconEl(d, 20)))
       .child(
         v_flex()
           .flex_1()
           .min_w(0)
           .gap(1)
-          .child(div().truncate().text_size(TEXT.base).font_semibold().text_color(k.foreground).child(d.title ?? "Notion"))
+          .child(div().truncate().text_size(page ? TEXT.sm : TEXT.base).font_semibold().text_color(page ? k.mutedFg : k.foreground).child(heading))
           .when(Boolean(description), (e) => e.child(div().truncate().text_size(TEXT.xs).text_color(k.mutedFg).child(description))),
       )
       .child(
@@ -903,6 +951,21 @@ export default class Notion {
       );
   }
 
+  /** A page's own head, where Notion puts its icon and title: the page large, with its emoji when it has one. */
+  pageHero(k) {
+    const d = this.detail;
+    return v_flex()
+      .w_full()
+      .gap(10)
+      .child(
+        h_flex()
+          .items_center()
+          .gap(14)
+          .when(Boolean(d.icon), (e) => e.child(div().flex_none().text_size(40).line_height(1.15).child(d.icon)))
+          .child(div().flex_1().min_w(0).whitespace_normal().text_size(30).font_bold().line_height(1.25).text_color(k.foreground).child(d.title ?? "Untitled")),
+      );
+  }
+
   pageBody(k, cx) {
     const d = this.detail;
     const key = String(d.url ?? d.title ?? "page").replace(/[^a-z0-9]/gi, "").slice(-24) || "page";
@@ -912,10 +975,21 @@ export default class Notion {
     const body = v_flex()
       .w_full()
       .gap(14)
+      .child(this.pageHero(k))
+      .when(d.truncated, (e) =>
+        e.child(
+          div()
+            .text_size(TEXT.sm)
+            .text_color(k.mutedFg)
+            .child(d.unknownCount ? `Notion returned part of this page: ${d.unknownCount} block${d.unknownCount === 1 ? "" : "s"} stayed behind. Open it in Notion for the rest.` : "Notion returned part of this page. Open it in Notion for the rest."),
+        ),
+      )
       .when(Boolean(props), (e) => e.child(props))
       .children(
         blocks.map((block, i) =>
-          block.kind === "database" ? this.inlineBlock(block, i, k, cx) : Markdown(`notion-page-${key}-${i}`, markdownOf(block.text), { size: TEXT.base }),
+          block.kind === "database"
+            ? this.inlineBlock(block, i, k, cx)
+            : Markdown(`notion-page-${key}-${i}`, markdownOf(block.text, { references: d.references }), { size: TEXT.base, onLink: (url) => this.openLink(url, cx) }),
         ),
       )
       .when(!blocks.length && !props, (e) => e.child(div().text_size(TEXT.sm).text_color(k.mutedFg).child("This page has no content Flow can draw here. Open it in Notion to read it whole.")));
@@ -924,7 +998,7 @@ export default class Notion {
       .flex_1()
       .min_h(0)
       .overflow_y_scrollbar()
-      .child(v_flex().w_full().items_center().px(24).py(20).child(v_flex().w_full().max_w(embedded ? 1200 : 820).gap(14).child(body)));
+      .child(v_flex().w_full().items_center().px(32).py(28).child(v_flex().w_full().max_w(embedded ? 1200 : 760).gap(16).child(body)));
   }
 
   /** A database a page embeds, drawn as its board in the page's own flow. */
@@ -1332,7 +1406,22 @@ export default class Notion {
           .items_center()
           .border_b_1()
           .border_color(k.border)
-          .child(div().w(360).max_w_full().on_mouse_down("left", (_e, cx) => ((this.searching = true), cx.notify())).child(SearchField(this.query, { active: this.searching, kbd: "/" })))
+          .child(
+            Button("notion-sidebar", {
+              icon: "panel-left",
+              variant: "ghost",
+              size: "icon-sm",
+              tooltip: this.listOpen ? "Hide pages  s" : "Show pages  s",
+              onClick: (_e, cx) => this.toggleSidebar(cx),
+            }),
+          )
+          .child(
+            div()
+              .w(360)
+              .max_w_full()
+              .on_mouse_down("left", (_e, cx) => ((this.searching = true), this.revealSidebar(cx), cx.notify()))
+              .child(SearchField(this.query, { active: this.searching, kbd: "/" })),
+          )
           .when(Boolean(this.activeQuery), (e) => e.child(Badge(`“${this.activeQuery}”`, "secondary")))
           .child(div().flex_1())
           .when(this.status === "live", (e) => e.child(Badge("Boards live", "outline"))),
@@ -1345,7 +1434,7 @@ export default class Notion {
             this.searching = false;
             this.handle.focus();
           })
-          .child(this.listPane(k, cx))
+          .when(this.listOpen, (e) => e.child(this.listPane(k, cx)))
           .child(
             v_flex()
               .flex_1()
@@ -1357,7 +1446,7 @@ export default class Notion {
           ),
       )
       .when(Boolean(toasts), (e) => e.child(toasts))
-      .child(KeyHints([["j k", "move"], ["⏎", "open in Notion"], ["/", "search"], ["a", "add"], ["d", "done"], ["p", "pin"], ["r", "read again"], ["esc", "back"]]));
+      .child(KeyHints([["j k", "move"], ["⏎", "open in Notion"], ["/", "search"], ["s", "pages"], ["a", "add"], ["d", "done"], ["p", "pin"], ["r", "read again"], ["esc", "back"]]));
     return root;
   }
 }

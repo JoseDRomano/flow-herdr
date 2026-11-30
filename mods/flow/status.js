@@ -11,6 +11,7 @@ import { sharing } from "./feed.js";
 import { fleet, counts } from "./fleet.js";
 import { show, agentInView } from "./screens.js";
 import { runCommand, togglePanel, hint, lend, settle } from "./commands.js";
+import { tendHosted } from "./termmenu.js";
 import { tokens, TEXT, RADIUS, Icon, Spinner, Mono, openMenu, SkyGlow } from "./ui.js";
 import { followSky } from "./sky.js";
 
@@ -64,6 +65,17 @@ export default class Status {
         cx.notify();
       },
     );
+    // The status bar is in every Flow layout, so it also keeps hosted splits true: show them again after a restart and
+    // end the terminals of panes that closed.
+    cx.spawn(async (cx) => {
+      await hub.sleep(cx, 1200);
+      for (;;) {
+        try {
+          tendHosted();
+        } catch {}
+        await hub.sleep(cx, 3000);
+      }
+    });
   }
 
   close() {

@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   SERVER, LIMITS, callArgs, loginArgs, listArgs, searchArgs, fetchArgs, rowsArgs, parseAnswer, errorOf,
-  listItems, propertiesOf, titleOf, parentOf, databaseTitle, viewOf, contentOf, boardOf, markdownOf, plainMark,
+  listItems, propertiesOf, titleOf, parentOf, databaseTitle, viewOf, contentOf, bodyOf, stripPreamble, parentPathOf,
+  notionLink, sidebarOpen, withSidebar, boardOf, markdownOf, plainMark,
   viewsOf, boardViewOf, blocksOf, pagePropertiesOf, parentSourceOf, pinnedItems, pinItem, pinCurrent,
   doneColumn, openColumn, shownColumns, withCards, withDone, moveInBoard,
 } from "../mods/flow/notion-data.js";
@@ -90,7 +91,7 @@ test("the calls the screen makes", () => {
   assert.deepEqual(listArgs(), { limit: LIMITS.recent });
   assert.deepEqual(listArgs(3), { limit: 3 });
   assert.deepEqual(searchArgs("  plan  "), { query: "plan", page_size: LIMITS.search });
-  assert.deepEqual(fetchArgs(PAGE), { id: PAGE });
+  assert.deepEqual(fetchArgs(PAGE), { id: PAGE, include_file_urls: true });
   assert.equal(SERVER, "https://mcp.notion.com/mcp");
 });
 
@@ -140,17 +141,130 @@ test("a fetched page becomes Markdown, its tags and tables read", () => {
   assert.equal(view.icon, "📄");
   assert.equal(view.parent, "Acme");
   assert.equal(view.url, PAGE);
-  assert.match(view.markdown, /> Read \*\*this\*\* first/);
+  assert.match(view.markdown, /> 💡 Read \*\*this\*\* first/);
   assert.match(view.markdown, /^# Plan$/m);
   assert.match(view.markdown, /Some \*\*bold\*\* text & more\./);
   assert.match(view.markdown, /A line\./);
   assert.match(view.markdown, /- one\n- two/);
   assert.ok(view.markdown.includes(`[**Runbook**](${CHILD})`), view.markdown);
   assert.match(view.markdown, /- \*\*Owner:\*\* Maya · \*\*Who:\*\* Sam/);
-  assert.ok(view.markdown.includes("_[image]_"));
+  assert.ok(view.markdown.includes("_🖼 Image_"));
   assert.ok(!view.markdown.includes("<unknown"));
   assert.ok(!view.markdown.includes("<table"));
   assert.ok(!view.markdown.includes("&#"));
+});
+
+test("a fetch answer in plain Notion Markdown shows its page body and metadata", () => {
+  const text = `Here is the result of "fetch" for the Page with URL ${PAGE} as of 2026-11-27T12:00:00.000Z:
+# Acme plan
+
+Some **bold** text.
+
+<callout icon="📌">Read this first</callout>
+
+- [x] Ship it
+- [ ] Test it
+
+<page url="${CHILD}">Runbook</page>`;
+  const view = viewOf({
+    title: "Acme plan",
+    url: PAGE,
+    metadata: { type: "page" },
+    icon: { type: "emoji", emoji: "🚀" },
+    cover: { type: "external", external: { url: "https://acme.example/cover.png" } },
+    path: "Acme / Docs / Acme plan",
+    truncated: true,
+    unknown_block_count: 2,
+    text,
+  });
+  assert.equal(view.kind, "page");
+  assert.equal(view.title, "Acme plan");
+  assert.equal(view.icon, "🚀");
+  assert.equal(view.cover, "https://acme.example/cover.png");
+  assert.equal(view.parent, "Acme / Docs");
+  assert.equal(view.truncated, true);
+  assert.equal(view.unknownCount, 2);
+  assert.match(view.markdown, /^# Acme plan$/m);
+  assert.match(view.markdown, /> 📌 Read this first/);
+  assert.match(view.markdown, /- \[x\] Ship it\n- \[ \] Test it/);
+  assert.ok(view.markdown.includes(`[Runbook](${CHILD})`), view.markdown);
+  assert.deepEqual(view.blocks.map((b) => b.kind), ["markdown"]);
+});
+
+test("a page's body is the content, the bare Markdown, or nothing", () => {
+  assert.equal(stripPreamble(`Here is the result of "fetch" for ${PAGE}:\n# Plan`), "# Plan");
+  assert.equal(bodyOf(PAGE_FETCH).startsWith("\n<callout"), true);
+  assert.equal(bodyOf("# Bare plan", "page"), "# Bare plan");
+  assert.equal(bodyOf(`<page url="${PAGE}"><properties>{"title":"Empty"}</properties></page>`), "");
+  assert.equal(bodyOf(`<page url="${PAGE}"><properties>{"title":"Plan"}</properties># Plan\n\nBody.</page>`, "page", PAGE), "# Plan\n\nBody.");
+  assert.equal(bodyOf(`<page url="${CHILD}">Runbook</page>`, "page", PAGE), `<page url="${CHILD}">Runbook</page>`);
+  assert.equal(bodyOf(`<properties>{"title":"Plan"}</properties>\n# Plan`, "page"), "# Plan");
+  assert.match(bodyOf('```html\n<properties>x</properties>\n```', "page"), /<properties>x<\/properties>/);
+  assert.equal(bodyOf(DATABASE, "database"), "");
+  const inline = viewOf({ metadata: { type: "page" }, title: "Plan", text: `<database url="${DB}" data-source-url="${SOURCE}">Acme Tasks</database>\nAfter.` });
+  assert.equal(inline.kind, "page");
+  assert.deepEqual(inline.blocks.map((b) => b.kind), ["database", "markdown"]);
+});
+
+test("mentions, toggles, block colours and media become readable Markdown", () => {
+  const md = markdownOf(`# Plan {color="blue"}
+
+<details><summary>More</summary>
+Hidden **body**
+</details>
+
+<mention-page url="${CHILD}">Runbook</mention-page> and <mention-user url="user://maya">Maya</mention-user>
+
+- [ ] Task {color="red"}
+
+<video url="https://acme.example/demo.mp4">Demo</video>
+
+<image source="notion-file-block://acme">Shot</image>
+
+<table_of_contents/>`);
+  assert.match(md, /^# Plan$/m);
+  assert.doesNotMatch(md, /color=/);
+  assert.match(md, /\*\*▸ More\*\*/);
+  assert.match(md, /> Hidden \*\*body\*\*/);
+  assert.match(markdownOf("<quote>Line one<br>Line two</quote>"), /> Line one\n> Line two/);
+  assert.match(markdownOf('<toggle heading="h2">Details\n\nHidden</toggle>'), /\*\*Details\*\*\n\n> Hidden/);
+  assert.ok(md.includes(`[Runbook](${CHILD})`), md);
+  assert.match(md, /\*\*Maya\*\*/);
+  assert.ok(markdownOf(`<mention url="${CHILD}">Runbook</mention>`).includes(`[Runbook](${CHILD})`));
+  assert.equal(markdownOf('<mention url="user://maya">Maya</mention>'), "**Maya**");
+  assert.match(md, /- \[ \] Task/);
+  assert.match(md, /\[🎬 Demo\]\(https:\/\/acme\.example\/demo\.mp4\)/);
+  assert.match(md, /_🖼 Shot_/);
+  assert.doesNotMatch(md, /table_of_contents/);
+  assert.match(
+    markdownOf('<image source="notion-file-block://acme">Shot</image>', { references: { "notion-file-block://acme": "https://acme.example/shot.png" } }),
+    /\[🖼 Shot\]\(https:\/\/acme\.example\/shot\.png\)/,
+  );
+  const view = viewOf({
+    title: "Plan",
+    metadata: { type: "page", references: { "notion-file-block://acme": "https://acme.example/shot.png" } },
+    text: '<image source="notion-file-block://acme">Shot</image>',
+  });
+  assert.match(view.markdown, /\[🖼 Shot\]\(https:\/\/acme\.example\/shot\.png\)/);
+  assert.equal(view.references["notion-file-block://acme"], "https://acme.example/shot.png");
+  const code = markdownOf('```html\n<page url="acme">Runbook</page>\n# not a heading {color="red"}\n```');
+  assert.match(code, /<page url="acme">Runbook<\/page>/);
+  assert.match(code, /# not a heading \{color="red"\}/);
+});
+
+test("Notion links are the ones the screen opens itself, and paths name the parent", () => {
+  assert.equal(notionLink("https://www.notion.so/acme/Plan-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), true);
+  assert.equal(notionLink("https://app.notion.com/p/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), true);
+  assert.equal(notionLink("https://acme.notion.site/Plan-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"), true);
+  assert.equal(notionLink(SOURCE), true);
+  assert.equal(notionLink("https://www.notion.com/help"), false);
+  assert.equal(notionLink("https://acme.example/notion.so"), false);
+  assert.equal(notionLink("https://notion.so.evil.example/plan"), false);
+  assert.equal(notionLink(""), false);
+  assert.equal(parentPathOf("Acme / Docs / Acme plan", "Acme plan"), "Acme / Docs");
+  assert.equal(parentPathOf("Acme", "Acme plan"), "Acme");
+  assert.equal(parentPathOf("Acme › Docs › Acme plan", "Acme plan"), "Acme / Docs");
+  assert.equal(parentPathOf("", "Acme plan"), "");
 });
 
 test("a fetched database becomes sources with a board shape", () => {
@@ -162,6 +276,9 @@ test("a fetched database becomes sources with a board shape", () => {
   assert.equal(view.sources[0].url, SOURCE);
   assert.equal(view.sources[0].name, "Acme Tasks");
   assert.deepEqual(view.sources[0].shape.columns.map((c) => [c.name, c.done]), [["Backlog", false], ["Doing", false], ["Done", true]]);
+
+  const plain = `<database url="${DB}"><data-source url="${SOURCE}"><data-source-state>${JSON.stringify(SCHEMA)}</data-source-state></data-source></database>`;
+  assert.equal(viewOf({ metadata: { type: "database" }, text: plain }).sources[0].url, SOURCE);
 
   const args = rowsArgs(view.sources[0].url, view.sources[0].shape, false);
   assert.equal(args.data.mode, "rows");
@@ -339,6 +456,8 @@ Acme Tasks
   assert.equal(view.blocks[1].url, DB);
   assert.equal(view.blocks[1].source, SOURCE);
   assert.equal(view.blocks[1].icon, "🗂️");
+  const braced = viewOf({ metadata: { type: "page" }, text: `<database url="${DB}" data-source-url="{{${SOURCE}}}">Acme Tasks</database>` });
+  assert.equal(braced.blocks[0].source, SOURCE);
   assert.doesNotMatch(view.markdown, /Acme Tasks\]\(/);
   assert.match(view.markdown, /Before the board\./);
   assert.match(view.markdown, /After the board\./);
@@ -349,6 +468,9 @@ Acme Tasks
   ]);
   assert.deepEqual(pagePropertiesOf(`<properties>{"url":"${PAGE}","title":"T","x:y":1}</properties>`), []);
   assert.deepEqual(blocksOf("just words"), [{ kind: "markdown", text: "just words" }]);
+  const code = '```html\n<database url="https://acme.example/db">X</database>\n```\n\nAfter.';
+  assert.deepEqual(blocksOf(code).map((b) => b.kind), ["markdown"]);
+  assert.match(blocksOf(code)[0].text, /<database url="https:\/\/acme\.example\/db">/);
   assert.equal(parentSourceOf(`<parent-data-source url="${SOURCE}" name="Acme Tasks"/>`), SOURCE);
   assert.equal(parentSourceOf(`<parent-data-source-schema url="${SOURCE}">`), SOURCE);
   assert.equal(parentSourceOf("<page></page>"), null);
@@ -372,6 +494,17 @@ test("pinned boards keep the one the screen opens, and unpinning it forgets it",
   assert.deepEqual(pinnedItems(config).map((b) => b.title), ["Acme plan"]);
   assert.equal(config.current, null);
   assert.deepEqual(pinnedItems({ boards: [{ url: "not a url", title: "No" }, { url: PAGE, title: "Yes" }, { url: PAGE, title: "Again" }] }).map((b) => b.title), ["Yes"]);
+});
+
+test("the page list's shown or hidden state sits beside the pinned boards", () => {
+  const page = { key: PAGE, url: PAGE, title: "Acme plan", icon: "📄", type: "page" };
+  let config = pinItem(undefined, page, true);
+  assert.equal(sidebarOpen(config), true);
+  config = withSidebar(config, false);
+  assert.equal(sidebarOpen(config), false);
+  assert.deepEqual(pinnedItems(config).map((b) => b.title), ["Acme plan"]);
+  assert.equal(sidebarOpen({}), true);
+  assert.equal(sidebarOpen(withSidebar(undefined, true)), true);
 });
 
 test("moving a card redraws its columns before Notion answers, and can undo the move", () => {

@@ -1348,9 +1348,15 @@ export function StatTile(id, { label, value, delta, deltaGood, hint, spark, spar
 // Boards: state chips, stage headings, metrics with mini bars, callouts (the Home board's pieces)
 
 /** Text in the mono face, for what you would type: branches, keys, numbers. */
-/** Markdown as cockpit draws it in a panel: selectable, links to the browser. */
-export function Markdown(id, text, { size = TEXT.sm } = {}) {
-  return TextView.markdown(id, String(text ?? "")).selectable(true).text_size(size).on_link_click((url) => hub.openUrl(url));
+/** Markdown as cockpit draws it in a panel: selectable, links to the browser unless `onLink` takes them. */
+export function Markdown(id, text, { size = TEXT.sm, onLink = null } = {}) {
+  return TextView.markdown(id, String(text ?? ""))
+    .selectable(true)
+    .text_size(size)
+    .on_link_click((url) => {
+      if (onLink && onLink(url) === true) return;
+      hub.openUrl(url);
+    });
 }
 
 export function Mono(text, { size = TEXT.xs, color } = {}) {

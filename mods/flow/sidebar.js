@@ -3,9 +3,9 @@
 // under them. It also posts the hub's notifications, as Herdr toasts while the window is in front and system ones
 // otherwise; the window's commands run in commands.js.
 
-import { div } from "gpui-kit";
+import { div, Background, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { run, shared, setShared, focused, spaces, agents, machines, hc, panes, terminals, setAgentOrder, notify, openOverlay, window as win, readTextFile, exec } from "herdr";
+import { run, shared, setShared, focused, spaces, agents, machines, hc, panes, terminals, setAgentOrder, notify, openOverlay, readTextFile, exec } from "herdr";
 import * as hub from "./hub.js";
 import { followBrowser } from "./web.js";
 import { deliver } from "./notify.js";
@@ -21,7 +21,8 @@ import { FOLDERS, normalize as normalizeFolders, arrange as arrangeFolders, togg
 import { openFolderName } from "./folder-name.js";
 import { THREADS, KINDS, kindOf, settle as settleThreads, split as splitThreads, unbridged, bridged, activity, ago, threadFolder, normalize as threadsOf, dropSlot, moveTo, DRAG_PX } from "./threads.js";
 import { BRIDGES, remember, machineWords } from "./bridge.js";
-import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, openMenu, SectionHeader, StageHeading, HoverCard, Hover, Flashes, CornerCount, HubDown, dur, AgentLogo, providersOf, SkyGlow } from "./ui.js";
+import { focusPane } from "./termmenu.js";
+import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, openMenu, StageHeading, HoverCard, Hover, Flashes, HubDown, dur, Mono, AgentLogo, providersOf, SkyGlow } from "./ui.js";
 import { AgentsModel, QuestionCard, QuotaBars, StageMark, Chips, STAGES, stageColor, stageAge, hours, statusColor, UndoRow } from "./agentsui.js";
 
 /** The config's pinned spaces that are apps here, by their space name; their key comes from the shown layout's keys. */
@@ -34,7 +35,7 @@ export const APPS = {
   mail: { label: "Mail", icon: "mail" },
 };
 /** The space under each thread card, px. */
-const CARD_GAP = 4;
+const CARD_GAP = 6;
 
 const DEFAULT_SPACES = ["terminal", "actions", "to-do", "runbook", "meetings"];
 
@@ -73,6 +74,17 @@ function showSpace(id) {
   showWork();
 }
 
+/** The look's accent settling down from the sidebar's top edge, behind everything; Daylight keeps its own sky instead. */
+function sideWash(k) {
+  if (k.dawn) return null;
+  const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close();
+  return div()
+    .id("side-wash")
+    .absolute()
+    .inset_0()
+    .child(window.paint_path(rect.build(), Background.linear_gradient(180, Background.stop(alpha(k.ring, 0.055), 0), Background.stop(alpha(k.ring, 0), 0.52))).absolute().inset_0());
+}
+
 /** The palette over the window, on Herdr's palette geometry; again: closes it. */
 export function openPalette(cx) {
   togglePalette(cx);
@@ -83,7 +95,7 @@ export default class Sidebar {
     this.spaces = DEFAULT_SPACES;
     this.counts = {};
     this.place = null;
-    this.width = 268;
+    this.width = 256;
     this.hover = new Hover();
     this.flashes = new Flashes();
     this.folded = new Set();
@@ -194,6 +206,7 @@ export default class Sidebar {
     this.place = place;
     const rail = this.width < 160;
     const glow = SkyGlow("sky-glow-sidebar", k);
+    const wash = sideWash(k);
     const model = this.agents;
     const rows = model.rows;
     const waiting = rows.filter((r) => r.stage === "needs_you");
@@ -270,6 +283,8 @@ export default class Sidebar {
       .size_full()
       .relative()
       .when(Boolean(glow), (e) => e.child(glow))
+      .when(Boolean(wash), (e) => e.child(wash))
+      .child(div().absolute().top(0).bottom(0).right(0).w(1).bg(alpha(k.border, 0.55)))
       .on_size_change((size, cx) => {
         if (Math.abs(size.width - this.width) > 1) {
           this.width = size.width;
@@ -282,7 +297,7 @@ export default class Sidebar {
         cx.notify();
       })
       .px(rail ? 6 : 10)
-      .py(6)
+      .py(8)
       .gap(1)
       .when(!rail, (e) =>
         e.child(
@@ -290,15 +305,15 @@ export default class Sidebar {
             .id("palette-open")
             .h(32)
             .mb(8)
-            .px(10)
+            .px(9)
             .gap(8)
             .items_center()
             .rounded(RADIUS.md)
             .border_1()
-            .border_color(k.input)
-            .bg(k.background)
+            .border_color(alpha(k.input, 0.85))
+            .bg(alpha(k.muted, 0.28))
             .cursor_pointer()
-            .hover((s) => s.border_color(k.ring))
+            .hover((s) => s.bg(k.accent).border_color(alpha(k.ring, 0.7)))
             .on_click(() => openPalette())
             .child(Icon("search", { size: 14, color: k.mutedFg }))
             .child(div().flex_1().text_size(TEXT.sm).text_color(k.mutedFg).child("Search or run…"))
@@ -318,7 +333,7 @@ export default class Sidebar {
           this.appStrip(k, active, [...lead, ...apps.map((a) => ({ ...a, count: badge(a.child)?.count || null, tone: tone(a.child) }))]),
         ),
       )
-      .child(div().h(1).my(8).bg(k.border))
+      .child(div().h(1).my(9).mx(2).bg(alpha(k.border, 0.8)))
       .child(
         v_flex()
           .id("sidebar-scroll")
@@ -331,70 +346,102 @@ export default class Sidebar {
           .when(!rail, (e) => e.children([UndoRow("band-undo", model), ...this.bandRows(k, band), ...(model.down && !rows.length ? this.agentRows(k, rows, band, cx) : []), ...this.spaceRows(k, cx)].filter(Boolean))),
       )
       .when(Boolean(this.update), (e) => e.child(UpdateTag("update-tag", this.update, { rail })))
-      .child(div().mt(4).child(SettingsLink("sidebar-settings", { rail })))
+      .child(div().mt(8).h(1).bg(alpha(k.border, 0.8)))
+      .child(div().pt(4).child(SettingsLink("sidebar-settings", { rail })))
       .child(HerdrLinks("sidebar-herdr", { rail }));
   }
 
-  /** The pinned apps as a row of tiles (label and key in the tooltip, count as a badge): the list below keeps the room. */
+  /** The pinned apps as a grid of labelled keys, one to three rows: a name is clearer than a tooltip for the rest. */
   appStrip(k, active, items) {
-    return h_flex()
-      .id("app-strip")
-      .gap(2)
-      .p(3)
-      .rounded(RADIUS.lg)
-      .bg(alpha(k.muted, 0.6))
-      .children(
-        items.map((a) => {
-          const on = active === a.child;
-          // Home (and Needs) stay first; the pinned apps move by drag and drop, the config's order following.
-          const movable = a.child !== "home" && a.child !== "needs" && !a.fixed;
-          const d = this.appDrag;
-          const dragging = d && d.from === a.child && d.over !== a.child;
-          const over = d && d.over === a.child && d.from !== a.child;
-          return h_flex()
-            .id(`nav-${a.child}`)
-            .flex_1()
-            .h(30)
-            .relative()
-            .items_center()
-            .justify_center()
-            .rounded(RADIUS.md)
-            .cursor_pointer()
-            .text_color(on ? k.foreground : k.mutedFg)
-            .when(on, (e) => e.bg(k.background).shadow_sm())
-            .when(!on, (e) => e.hover((s) => s.bg(k.accent).text_color(k.foreground)))
-            .when(Boolean(dragging), (e) => e.opacity(0.4))
-            .when(Boolean(over), (e) => e.child(div().absolute().top(4).bottom(4).w(2).rounded(1).bg(k.ring).when(this.appDropAfter(a.child), (l) => l.right(0)).when(!this.appDropAfter(a.child), (l) => l.left(0))))
-            .when(movable, (e) =>
-              e
-                .on_mouse_down("left", () => {
-                  this.appDrag = { from: a.child, over: a.child };
-                })
-                .on_mouse_move((_e, cx) => {
-                  if (this.appDrag && this.appDrag.over !== a.child) {
-                    this.appDrag.over = a.child;
-                    cx.notify();
-                  }
-                })
-                .on_mouse_up("left", (_e, cx) => {
-                  const drag = this.appDrag;
-                  this.appDrag = null;
-                  if (drag && drag.from !== a.child) {
-                    cx.stop_propagation();
-                    this.moveApp(drag.from, a.child);
-                    cx.notify();
-                  }
-                }),
-            )
-            .on_click((_e, cx) => {
-              show(a.child);
-              cx.notify();
+    let cols = items.length <= 4 ? Math.max(1, items.length) : Math.min(5, Math.max(3, Math.floor((this.width - 28) / 72)));
+    if ((items.length === 7 || items.length === 8) && this.width >= 232) cols = 4;
+    else if (items.length > 9) cols = 5;
+    const rows = [];
+    for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
+    const width = Math.max(28, Math.floor((this.width - 20 - 8 - (cols - 1) * 3) / cols));
+    const key = (a) => {
+      const on = active === a.child;
+      // Home (and Needs) stay first; the pinned apps move by drag and drop, the config's order following.
+      const movable = a.child !== "home" && a.child !== "needs" && !a.fixed;
+      const d = this.appDrag;
+      const dragging = d && d.from === a.child && d.over !== a.child;
+      const over = d && d.over === a.child && d.from !== a.child;
+      return v_flex()
+        .id(`nav-${a.child}`)
+        .w(width)
+        .h(42)
+        .relative()
+        .gap(2)
+        .items_center()
+        .justify_center()
+        .rounded(RADIUS.md)
+        .cursor_pointer()
+        .text_color(on ? k.ring : k.mutedFg)
+        .when(on, (e) => e.bg(alpha(k.ring, 0.14)).border_1().border_color(alpha(k.ring, 0.32)))
+        .when(!on, (e) => e.bg(alpha(k.muted, 0.5)).hover((s) => s.bg(k.accent).text_color(k.foreground)))
+        .when(Boolean(dragging), (e) => e.opacity(0.4))
+        .when(Boolean(over), (e) => e.child(div().absolute().top(4).bottom(4).w(2).rounded(1).bg(k.ring).when(this.appDropAfter(a.child), (l) => l.right(-2)).when(!this.appDropAfter(a.child), (l) => l.left(-2))))
+        .when(movable, (e) =>
+          e
+            .on_mouse_down("left", () => {
+              this.appDrag = { from: a.child, over: a.child };
             })
-            .tooltip(hint(a.label, a.command))
-            .child(Icon(a.icon, { size: 16, color: a.color }))
-            .when(Boolean(a.count), (e) => e.child(CornerCount(a.count, { tone: a.tone ?? k.primary, top: -3, right: -2 })));
-        }),
-      );
+            .on_mouse_move((_e, cx) => {
+              if (this.appDrag && this.appDrag.over !== a.child) {
+                this.appDrag.over = a.child;
+                cx.notify();
+              }
+            })
+            .on_mouse_up("left", (_e, cx) => {
+              const drag = this.appDrag;
+              this.appDrag = null;
+              if (drag && drag.from !== a.child) {
+                cx.stop_propagation();
+                this.moveApp(drag.from, a.child);
+                cx.notify();
+              }
+            }),
+        )
+        .on_click((_e, cx) => {
+          show(a.child);
+          cx.notify();
+        })
+        .tooltip(hint(a.label, a.command))
+        .child(Icon(a.icon, { size: 15, color: a.color ?? (on ? k.ring : undefined) }))
+        .child(div().max_w(width - 6).truncate().text_size(10).font_medium().child(a.label))
+        .when(Boolean(a.count), (e) => e.child(this.appCount(a.count, a.tone ?? k.primary)));
+    };
+    return v_flex()
+      .id("app-strip")
+      .gap(3)
+      .p(4)
+      .rounded(RADIUS.lg)
+      .border_1()
+      .border_color(alpha(k.border, 0.55))
+      .bg(alpha(k.foreground, 0.035))
+      .children(rows.map((row) => h_flex().gap(3).children(row.map(key))));
+  }
+
+  /** A pinned app's count, small enough for its key: ink on the count's own tone. */
+  appCount(n, tone) {
+    const k = tokens();
+    return h_flex()
+      .absolute()
+      .top(2)
+      .right(2)
+      .h(13)
+      .min_w(13)
+      .px(3)
+      .items_center()
+      .justify_center()
+      .rounded(7)
+      .border_1()
+      .border_color(k.chrome)
+      .bg(tone)
+      .text_size(9)
+      .font_semibold()
+      .text_color(inkOn(tone, k.paper))
+      .child(n > 9 ? "9+" : String(n));
   }
 
   /** Whether a drop on `child` lands after it: dragging rightwards. */
@@ -549,8 +596,9 @@ export default class Sidebar {
     const mode = shared("flow.agents.group") ?? "ticket";
     const MODES = { ticket: ["ticket", "By ticket"], space: ["layers", "By space"], stage: ["list-ordered", "By whose move"] };
     const next = { ticket: "space", space: "stage", stage: "ticket" }[mode] ?? "ticket";
-    const head = SectionHeader("Agents", {
-      count: rows.length || undefined,
+    const head = StageHeading("agents-head", "Agents", {
+      color: k.mutedFg,
+      count: rows.length,
       action: h_flex()
         .gap(2)
         .child(Button("agents-recap", { icon: "sparkles", variant: "ghost", size: "icon-sm", tooltip: hint("Recap of every agent", "flow.recap"), onClick: () => openRecap() }))
@@ -635,7 +683,7 @@ export default class Sidebar {
     // its Reconnect, once.
     const ps = panes();
     for (const u of unbridged(next, sp, ps)) {
-      setShared(BRIDGES, remember(shared(BRIDGES), u.pane, u.where.machine, u.where.folder, new Set(ps.map((p) => p.pane)), u.where.argv));
+      setShared(BRIDGES, remember(shared(BRIDGES), u.pane, u.where.machine, u.where.folder, null, u.where.argv));
       next = bridged(next, u.id, u.pane);
     }
     if (next !== stored) setShared(THREADS, next);
@@ -662,11 +710,45 @@ export default class Sidebar {
 
   /** The Threads section's header, with a new thread. */
   threadHead(count) {
-    return SectionHeader("Threads", {
-      id: "threads-head",
-      count: count || undefined,
+    return StageHeading("threads-head", "Threads", {
+      color: tokens().ring,
+      count: count ?? 0,
       action: Button("thread-new", { icon: "plus", variant: "ghost", size: "icon-sm", tooltip: hint("New thread", "flow.thread"), onClick: () => run("flow.thread:new|fix") }),
     });
+  }
+
+  /** The threads list before its first thread: one plate that opens the dialog, saying what a thread is for. */
+  threadEmpty(k) {
+    return v_flex()
+      .id("thread-empty")
+      .mx(4)
+      .mb(4)
+      .p(11)
+      .gap(9)
+      .rounded(10)
+      .border_1()
+      .border_dashed()
+      .border_color(alpha(k.border, 0.9))
+      .bg(alpha(k.card, 0.35))
+      .cursor_pointer()
+      .hover((st) => st.bg(k.accent).border_color(alpha(k.ring, 0.4)))
+      .tooltip("A fix, a feature or a bug, as a space on the main machine")
+      .on_click(() => run("flow.thread:new|fix"))
+      .child(
+        h_flex()
+          .gap(9)
+          .items_center()
+          .child(h_flex().size(26).flex_none().rounded(7).bg(alpha(k.ring, 0.12)).items_center().justify_center().child(Icon("git-branch", { size: 14, color: k.ring })))
+          .child(
+            v_flex()
+              .flex_1()
+              .min_w(0)
+              .gap(1)
+              .child(div().text_size(TEXT.sm).font_medium().text_color(k.foreground).child("No threads yet"))
+              .child(div().text_size(10.5).text_color(k.dim).child("A fix, a feature or a bug you can come back to.")),
+          ),
+      )
+      .child(h_flex().gap(4).items_center().text_size(10.5).font_semibold().text_color(k.ring).child(Icon("plus", { size: 12, color: k.ring })).child("New thread"));
   }
 
   /**
@@ -678,13 +760,15 @@ export default class Sidebar {
     const STATUS = { blocked: "needs_you", failed: "failed", working: "working", done: "done", idle: "idle" };
     const stageOf = (p) => (p.terminal ? (byAddress.get(p.terminal)?.stage ?? STATUS[agentStatus(p.status)] ?? null) : null);
     const act = activity(s, ps, stageOf);
+    const id = `thread-${s.id}`;
+    const hovered = this.hover.is(id);
     const on = s.active && (shared("flow.app") ?? "work") === "work";
     const fill = colors[s.id] ?? k.ring;
     const [, kindLabel, kindIcon] = kindOf(thread.kind);
-    const where = machineWords(thread.where ? thread.where.machine : s.machine);
+    const machine = thread.where?.machine ?? s.machine ?? null;
     const dragging = this.threadDrag?.moved && this.threadDrag.id === s.id;
     const urgent = act.needs_you > 0 ? k.blocked : act.failed > 0 ? k.destructive : null;
-    const meta = [kindLabel, where, act.panes === 0 ? "no panes" : `${act.panes} ${act.panes === 1 ? "pane" : "panes"}`, ago(thread.at)].filter(Boolean).join(" · ");
+    const meta = [kindLabel, machine ? machineWords(machine) : null, act.panes === 0 ? "no panes" : `${act.panes} ${act.panes === 1 ? "pane" : "panes"}`].filter(Boolean).join(" · ");
     const states = [
       ["needs_you", act.needs_you, act.needs_you === 1 ? "needs you" : "need you"],
       ["failed", act.failed, "stopped"],
@@ -693,12 +777,12 @@ export default class Sidebar {
     ].filter(([, n]) => n > 0);
     const resolveButton = h_flex()
       .id(`thread-resolve-${s.id}`)
-      .size(24)
+      .size(22)
       .flex_none()
       .items_center()
       .justify_center()
       .rounded(RADIUS.md)
-      .hover((st) => st.bg(k.accent))
+      .hover((st) => st.bg(alpha(k.foreground, 0.08)))
       .tooltip("Mark resolved: closes its panes")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_mouse_up("left", (_e, cx) => {
@@ -706,25 +790,25 @@ export default class Sidebar {
         this.threadDrag = null;
         askResolve(s.id);
       })
-      .child(Icon("circle-check", { size: 15, color: k.dim }));
-    return v_flex()
-      .id(`thread-${s.id}`)
+      .child(Icon("circle-check", { size: 14, color: k.dim }));
+    const card = v_flex()
+      .id(id)
       .relative()
       .mb(CARD_GAP)
-      .pl(12)
-      .pr(8)
-      .py(10)
+      .pl(9)
+      .pr(9)
+      .py(9)
       .gap(6)
-      .rounded(RADIUS.lg)
+      .rounded(10)
       // Over Daylight's sky a thread is a plain row, the shown one lit; elsewhere each is a card of its own.
-      .when(!k.sky, (e) => e.border_1().border_color(on ? alpha(k.ring, 0.55) : alpha(k.border, 0.6)).bg(on ? k.selected : alpha(k.card, 0.6)))
+      .when(!k.sky, (e) => e.border_1().border_color(on ? alpha(k.ring, 0.5) : alpha(k.border, 0.55)).bg(on ? alpha(k.ring, 0.1) : alpha(k.card, 0.5)))
       .when(k.sky && on, (e) => e.bg(k.accent))
       .cursor_pointer()
-      .when(!on, (e) => e.hover((st) => st.bg(k.accent)))
+      .when(!on, (e) => e.hover((st) => st.bg(k.accent).when(!k.sky, (h) => h.border_color(alpha(k.ring, 0.35)))))
       .when(Boolean(dragging), (e) => e.opacity(0.5))
       .when(line === "top", (e) => e.child(div().absolute().left(0).right(0).top(-3).h(2).rounded(1).bg(k.ring)))
       .when(line === "bottom", (e) => e.child(div().absolute().left(0).right(0).bottom(-3).h(2).rounded(1).bg(k.ring)))
-      .when(Boolean(urgent), (e) => e.child(div().absolute().left(0).top(10).bottom(10).w(3).rounded(2).bg(urgent)))
+      .when(Boolean(urgent), (e) => e.child(div().absolute().left(0).top(9).bottom(9).w(3).rounded(2).bg(urgent)))
       .on_size_change((size) => this.cardHeights.set(s.id, size.height))
       .on_mouse_down("left", (e) => {
         this.threadDrag = { id: s.id, from: n, at: e.position, moved: false, slot: null };
@@ -748,30 +832,48 @@ export default class Sidebar {
       })
       .child(
         h_flex()
-          .gap(10)
+          .gap(9)
           .items_start()
-          .child(h_flex().mt(1).size(k.sky ? 24 : 28).flex_none().rounded(k.sky ? 6 : 7).bg(fill).items_center().justify_center().child(Icon(kindIcon, { size: 15, color: inkOn(fill, "#ffffff") })))
+          // The kind's glyph in the thread's own hue: a tint at rest, solid when the thread is the one shown.
+          .child(
+            h_flex()
+              .mt(1)
+              .size(28)
+              .flex_none()
+              .rounded(8)
+              .when(on, (e) => e.bg(fill))
+              .when(!on, (e) => e.bg(alpha(fill, 0.14)).border_1().border_color(alpha(fill, 0.32)))
+              .items_center()
+              .justify_center()
+              .child(Icon(kindIcon, { size: 15, color: on ? inkOn(fill, "#ffffff") : fill })),
+          )
           .child(
             v_flex()
               .flex_1()
               .min_w(0)
-              .gap(2)
-              .child(div().truncate().text_size(TEXT.base).when(k.sky, (e) => e.font_medium()).when(!k.sky, (e) => e.font_semibold()).text_color(k.foreground).child(s.name))
-              .child(h_flex().gap(4).items_center().min_w(0).text_size(TEXT.xs).text_color(k.dim).when(Boolean(thread.where), (e) => e.child(Icon("server", { size: 10 }))).child(div().truncate().child(meta))),
-          )
-          .child(h_flex().flex_none().child(resolveButton)),
+              .gap(3)
+              .child(h_flex().items_start().gap(6).min_w(0).child(div().flex_1().min_w(0).whitespace_normal().max_h(36).overflow_hidden().text_size(TEXT.base).font_semibold().text_color(k.foreground).tooltip(s.name).child(s.name)).when(hovered || on, (e) => e.child(resolveButton)))
+              .child(h_flex().gap(6).items_center().min_w(0).text_size(TEXT.xs).text_color(k.dim).child(div().flex_1().min_w(0).truncate().tooltip(meta).child(meta)).child(Mono(ago(thread.at), { size: 10.5, color: k.dim }))),
+          ),
       )
       .when(states.length > 0, (e) =>
         e.child(
           h_flex()
-            .pl(38)
-            .gap(10)
+            .pl(37)
+            .gap(9)
             .flex_wrap()
-            .text_size(TEXT.xs)
-            .text_color(k.mutedFg)
-            .children(states.map(([stage, n, word]) => h_flex().gap(5).items_center().child(StageMark(`thread-${s.id}-${stage}`, stage, { size: 6 })).child(`${n} ${word}`))),
+            .children(
+              states.map(([stage, count, word]) =>
+                h_flex()
+                  .gap(4)
+                  .items_center()
+                  .child(div().size(5).flex_none().rounded(3).bg(stageColor(stage)).when(stage === "needs_you", (d) => d.loop("opacity", { from: 0.35, to: 1, period: 1200 })))
+                  .child(div().text_size(10.5).text_color(stage === "needs_you" ? k.blocked : stage === "failed" ? k.destructive : k.mutedFg).child(`${count} ${word}`)),
+              ),
+            ),
         ),
       );
+    return this.hover.track(card, id);
   }
 
   /**
@@ -820,8 +922,8 @@ export default class Sidebar {
     const resolved = threadsOf(shared(THREADS)).resolved;
     if (!resolved.length) return [];
     const open = shared("flow.threads.resolved.open") === true;
-    const head = SectionHeader("Resolved", {
-      id: "resolved-head",
+    const head = StageHeading("resolved-head", "Resolved", {
+      color: k.success,
       count: resolved.length,
       action: h_flex()
         .gap(2)
@@ -955,8 +1057,8 @@ export default class Sidebar {
     const allFolded = withLines.length > 0 && withLines.every((r) => folded.has(r.s.id));
     const othersOpen = shared("flow.spaces.others") === true;
     // The spaces that aren't threads, folded by default: only the button that opens them shows then.
-    const head = SectionHeader("Other spaces", {
-      id: "spaces-head",
+    const head = StageHeading("spaces-head", "Other spaces", {
+      color: k.dim,
       count: ordered.length,
       action: h_flex()
         .gap(2)
@@ -994,23 +1096,7 @@ export default class Sidebar {
       this.threadHead(threads.length),
       ...(threads.length
         ? [this.threadList(k, threads, sp, { colors, ps, byAddress })]
-        : [
-            h_flex()
-              .id("thread-empty")
-              .h(26)
-              .px(8)
-              .gap(6)
-              .items_center()
-              .rounded(RADIUS.md)
-              .cursor_pointer()
-              .text_size(TEXT.xs)
-              .text_color(k.dim)
-              .hover((st) => st.bg(k.accent).text_color(k.foreground))
-              .tooltip("A fix, a feature or a bug, as a space on the main machine")
-              .on_click(() => run("flow.thread:new|fix"))
-              .child(Icon("plus", { size: 12 }))
-              .child("New thread"),
-          ]),
+        : [this.threadEmpty(k)]),
       ...this.resolvedRows(k),
     ];
     if (!ordered.length) return lead;
@@ -1181,7 +1267,7 @@ export default class Sidebar {
         .on_click((_e, cx) => {
           if (r) return this.agents.go(cx, r);
           run("tab.select", { id: p.tab });
-          run("pane.focus", { pane: p.pane });
+          focusPane(p.pane);
           showWork();
         })
         .child(h_flex().w(12).flex_none().justify_center().child(stage ? StageMark(`term-${p.terminal}`, stage, { size: 6, status: r?.status }) : Icon("terminal", { size: 11, color: k.dim })))
