@@ -504,7 +504,7 @@ const WINDOW = {
   kit: () => openOverlay({ mod: "flow", props: { app: "kit" }, kind: "window", key: "flow-kit", width: 0.85, height: 0.9 }),
   "kit:": (tab) => openOverlay({ mod: "flow", props: { app: "kit", tab }, kind: "window", key: "flow-kit", width: 0.85, height: 0.9 }),
   "code:open:": (path) => openCode(path),
-  // The Spaces folders' menus: `folder:fold|<id>` folds one; changing them (`new[|<machine>]`, `rename|<id>`,
+  // The machines' folders' menus: `folder:fold|<id>` folds one; changing them (`new[|<machine>]`, `rename|<id>`,
   // `space|<machine>` (a new space there), `delete|<id>`, `move|<id>|<machine>`, `out|<machine>`) takes the person's own pick, never a command from outside.
   "folder:": (arg, _cx, ctx) => folderCommand(arg, Boolean(ctx.person)),
   // A pane's splits onto another machine (termmenu.js): `split:on|<right|down>|<pane>` opens the dropdown of machines;

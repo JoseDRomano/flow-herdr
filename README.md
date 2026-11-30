@@ -116,7 +116,19 @@ thread**) or close it.
 
 When the work is done, mark the thread **resolved** with the ✓ on its card (or **Mark resolved…** in its menu). It asks
 once, then closes the thread's panes and their terminals and moves it to **Resolved**, folded under the threads, where a
-right-click takes it off the list. Spaces that aren't threads stay under **Other spaces**, folded until you open them.
+right-click takes it off the list. Spaces that aren't threads stay under **Other spaces**, folded until you open them; a
+space that lives on another machine shows a container and that machine's name in place of its branch.
+
+## Machines
+
+**Machines** (`⌘⌥9`, in the palette, or its server in the sidebar's app strip) lists this computer and the machines you
+added in Herdr: whether each answers or why it doesn't, its folders, and the spaces that live there. A **+** starts a
+space on that machine, a click on a space shows its panes, and the folder icon makes a folder to group machines in. A
+right-click on a machine moves it between folders (a *Scope* folder holding scope and scope-dev, say); a right-click on
+a folder renames or deletes it, and a click folds it. **Add machine** opens Herdr's own dialog, the same one at the
+sidebar's foot.
+
+These are the machines a thread can work on and a pane can split onto: see below.
 
 ## Panes on other machines
 

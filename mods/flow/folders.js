@@ -1,6 +1,6 @@
-// Folders of machines in the sidebar's Spaces list: a person's own grouping (a "Scope" folder holding scope and
-// scope-dev), kept in shared state under FOLDERS. Plain functions over the list, so the sidebar, the menu commands and
-// the name dialog change it the same way and tests run them without a window.
+// Folders of machines on the Machines screen: a person's own grouping (a "Scope" folder holding scope and scope-dev),
+// kept in shared state under FOLDERS. Plain functions over the list, so the screen, the menu commands and the name
+// dialog change it the same way and tests run them without a window.
 
 /** The shared-state key holding the folders: `[{ id, name, machines: [<machine key>], folded }]`. */
 export const FOLDERS = "flow.spaces.groups";
@@ -65,7 +65,7 @@ export function moveMachine(groups, key, id) {
 }
 
 /**
- * The Spaces list's order for these machine keys (this computer first, then by name, as the sidebar has them): a
+ * The Machines screen's order for these machine keys (this computer first, then by name, as the screen has them): a
  * machine in no folder stands alone; a folder takes the place of its first machine shown, with its shown machines in
  * the list's order. Folders with no machine shown (new, or all their machines gone) come last. Machines a folder holds
  * that aren't shown stay in it, so a sleeping machine keeps its place.
@@ -87,7 +87,7 @@ export function arrange(groups, keys) {
   return out;
 }
 
-/** Machine keys in the sidebar's order: this computer, then by name, each folder's machines together where it stands. */
+/** Machine keys as the screens list them: this computer, then by name, each folder's machines together where it stands. */
 export function machineOrder(groups, keys) {
   const sorted = [...new Set(keys)].sort((a, b) => (a === "local" ? -1 : b === "local" ? 1 : a.localeCompare(b)));
   return arrange(groups, sorted).flatMap((x) => (x.kind === "machine" ? [x.key] : x.members));

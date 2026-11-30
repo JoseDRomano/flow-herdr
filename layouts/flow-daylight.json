@@ -173,6 +173,14 @@
               "border": { "width": 1, "color": "glass_line" }
             },
             {
+              "id": "machines",
+              "type": "block",
+              "content": { "mod": "flow", "props": { "app": "machines" } },
+              "radius": 14,
+              "background": { "gradient": ["sky_card_top", "sky_card_bottom"], "angle": 180 },
+              "border": { "width": 1, "color": "glass_line" }
+            },
+            {
               "id": "runbook",
               "type": "block",
               "content": { "mod": "flow", "props": { "app": "runbook" } },

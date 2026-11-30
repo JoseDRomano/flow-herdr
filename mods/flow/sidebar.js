@@ -5,7 +5,7 @@
 
 import { div, Background, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { run, shared, setShared, focused, spaces, agents, machines, hc, panes, terminals, setAgentOrder, notify, openOverlay, readTextFile, exec } from "herdr";
+import { run, shared, setShared, focused, spaces, agents, machines, panes, terminals, setAgentOrder, openOverlay, readTextFile, exec } from "herdr";
 import * as hub from "./hub.js";
 import { followBrowser } from "./web.js";
 import { deliver } from "./notify.js";
@@ -17,8 +17,6 @@ import { togglePalette, openRecap, hint, keyFor, keyText, lend, askResolve } fro
 import { UpdateTag, pending as pendingUpdate } from "./update.js";
 import { SettingsLink, HerdrLinks } from "./doctor.js";
 import { openUsage, inkOn } from "./usage.js";
-import { FOLDERS, normalize as normalizeFolders, arrange as arrangeFolders, toggleFolder as toggleFolders, machineKey, machineOfKey } from "./folders.js";
-import { openFolderName } from "./folder-name.js";
 import { THREADS, KINDS, kindOf, settle as settleThreads, split as splitThreads, unbridged, bridged, activity, ago, threadFolder, normalize as threadsOf, dropSlot, moveTo, DRAG_PX } from "./threads.js";
 import { BRIDGES, remember, machineWords } from "./bridge.js";
 import { focusPane } from "./termmenu.js";
@@ -100,9 +98,6 @@ export default class Sidebar {
     this.flashes = new Flashes();
     this.folded = new Set();
     this.repos = new Map();
-    this.machineList = [];
-    this.refreshMachines(cx);
-    cx.timer.every(15000, cx => this.refreshMachines(cx));
     this.drag = null;
     this.threadDrag = null;
     this.dragEnded = false;
@@ -186,16 +181,6 @@ export default class Sidebar {
     return null;
   }
 
-  refreshMachines(cx) {
-    cx.spawn(async cx => {
-      try {
-        const r = await hc(["machine", "ls", "--json"]);
-        if (r.code === 0) this.machineList = (JSON.parse(r.stdout).machines ?? []).filter(m => !m.temporary);
-      } catch {}
-      cx.notify();
-    });
-  }
-
   render(cx) {
     const k = tokens();
     const active = shared("flow.app") ?? "work";
@@ -264,6 +249,7 @@ export default class Sidebar {
     const fixed = [
       ["gitlab", GITLAB_ORANGE],
       ["notion", k.foreground],
+      ["machines", k.mutedFg],
     ]
       .map(([child, color]) => {
         const screen = screens().list.find((s) => s.child === child);
@@ -354,7 +340,7 @@ export default class Sidebar {
   /** The pinned apps as a grid of labelled keys, one to three rows: a name is clearer than a tooltip for the rest. */
   appStrip(k, active, items) {
     let cols = items.length <= 4 ? Math.max(1, items.length) : Math.min(5, Math.max(3, Math.floor((this.width - 28) / 72)));
-    if ((items.length === 7 || items.length === 8) && this.width >= 232) cols = 4;
+    if ([7, 8, 10].includes(items.length) && this.width >= 232) cols = 4;
     else if (items.length > 9) cols = 5;
     const rows = [];
     for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
@@ -971,9 +957,8 @@ export default class Sidebar {
     ];
   }
 
-  /** The threads, then the other spaces folded under them, as Herdr's list has them: colored avatar (a thread's kind),
-   * branch, drag to reorder, its menu on right-click, worktrees under their checkout, grouped by machine once one is
-   * remote. */
+  /** The threads, then the other spaces folded under them, as Herdr's list has them: colored avatar, branch (a remote
+   * one's machine instead), drag to reorder, its menu on right-click, worktrees under their checkout. */
   spaceRows(k, cx) {
     const sp = spaces();
     const ps = panes();
@@ -993,7 +978,6 @@ export default class Sidebar {
       ordered.push({ ...r, tree: false });
       if (r.repo && !r.repo.linked) for (const kid of info.filter((x) => nested(x) && x.repo.common === r.repo.common)) ordered.push({ ...kid, tree: true });
     }
-    const machineNames = [...new Set([...sp.map(s => s.machine).filter(Boolean), ...machines().map(m => m.name).filter(Boolean), ...this.machineList.map(m => m.name)])].sort();
     const row = ({ s, i, tree }) => {
       const on = s.active && (shared("flow.app") ?? "work") === "work";
       const fill = colors[s.id] ?? k.ring;
@@ -1038,14 +1022,26 @@ export default class Sidebar {
           cx.notify();
         })
         .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } }))
-        .tooltip(`${s.name}${s.branch ? ` · ${s.branch}` : ""}  (double-click to rename, drag to move)`)
+        .tooltip(`${s.name}${s.branch ? ` · ${s.branch}` : ""}${s.machine ? ` · on ${s.machine}` : ""}  (double-click to rename, drag to move)`)
         .when(tree, (e) => e.child(Icon("git-branch", { size: 13, color: k.dim })))
         .when(!tree, (e) =>
           e.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color(inkOn(fill, "#ffffff")).child([...s.name][0]?.toUpperCase() ?? "?")),
         )
         .child(div().flex_shrink_1().min_w(0).truncate().font_medium().child(s.name))
         .child(div().flex_1())
-        .when(Boolean(s.branch) && !["main", "master"].includes(s.branch) && s.branch !== s.name, (e) => e.child(div().max_w(96).truncate().text_size(TEXT.xs).text_color(k.dim).child(s.branch)))
+        .when(Boolean(s.machine), (e) =>
+          e.child(
+            h_flex()
+              .flex_shrink_1()
+              .min_w(0)
+              .gap(3)
+              .items_center()
+              .tooltip(`On ${s.machine}${s.branch ? ` · ${s.branch}` : ""}`)
+              .child(Icon("container", { size: 11, color: k.dim }))
+              .child(div().min_w(0).truncate().text_size(TEXT.xs).text_color(k.dim).child(s.machine)),
+          ),
+        )
+        .when(Boolean(s.branch) && !s.machine && !["main", "master"].includes(s.branch) && s.branch !== s.name, (e) => e.child(div().max_w(96).truncate().text_size(TEXT.xs).text_color(k.dim).child(s.branch)))
         .when(urgent, (e) => e.child(div().size(7).flex_none().rounded(4).bg(statusColor(k, agentStatus(s.status)))))
         .when(hasTerms(s), (e) => e.child(this.foldButton(k, s, folded)));
     };
@@ -1077,7 +1073,6 @@ export default class Sidebar {
             }),
           ),
         )
-        .when(othersOpen && machineNames.length > 0, (e) => e.child(Button("folder-new", { icon: "folder-plus", variant: "ghost", size: "icon-sm", tooltip: "New folder for machines", onClick: () => openFolderName() })))
         .when(othersOpen, (e) => e.child(Button("space-new", { icon: "plus", variant: "ghost", size: "icon-sm", tooltip: hint("New space", "space.new"), onClick: () => run("space.new") })))
         .child(
           Button("spaces-others", {
@@ -1101,107 +1096,7 @@ export default class Sidebar {
     ];
     if (!ordered.length) return lead;
     if (!othersOpen) return [...lead, head];
-    if (!machineNames.length) return [...lead, head, ...ordered.flatMap(withTerms)];
-    const groups = normalizeFolders(shared(FOLDERS));
-    const states = new Map(this.machineList.map((x) => [x.name, x.state]));
-    const isUp = (m) => m === null || states.get(m) === "connected";
-    // A machine's header and its spaces, indented one step inside a folder.
-    const machineBlock = (m, inFolder) => {
-      const machine = this.machineList.find(x => x.name === m);
-      const layout = machines().find(x => x.name === m)?.layout;
-      const loading = layout === "loading" || (!layout && machine?.state === "connected");
-      const connected = isUp(m);
-      const state = (machine?.state ?? "asleep").replace(/_/g, " ");
-      const key = machineKey(m);
-      const holder = groups.find((g) => g.machines.includes(key));
-      const menu = () =>
-        openMenu(
-          [
-            { label: "New space there", icon: "plus", command: `folder:space|${key}` },
-            "separator",
-            ...groups.filter((g) => g.id !== holder?.id).map((g) => ({ label: `Move to ${g.name}`, icon: "folder-input", command: `folder:move|${g.id}|${key}` })),
-            { label: "New folder with this machine…", icon: "folder-plus", command: `folder:new|${key}` },
-            holder && { label: `Remove from ${holder.name}`, icon: "folder-output", command: `folder:out|${key}` },
-          ],
-          { width: 250 },
-        );
-      const rows = [
-        h_flex()
-          .id(`machine-${m ?? "local"}`)
-          .h(24)
-          .px(8)
-          .gap(6)
-          .items_center()
-          .text_size(TEXT.xs)
-          .text_color(k.dim)
-          .on_mouse_down("right", () => menu())
-          .tooltip(`${m ?? "This computer"}  (right-click to move it into a folder)`)
-          .child(Icon(m ? "container" : "terminal", { size: 12 }))
-          .child(div().flex_1().child(m ?? "This computer"))
-          .when(Boolean(m) && !connected, e => e.child(div().text_color(k.dim).child(state)))
-          .child(div().size(6).flex_none().rounded(3).bg(connected ? k.success : k.dim).when(Boolean(m), e => e.tooltip(connected ? "connected" : state)))
-          .child(Button(`machine-new-${m ?? "local"}`, { icon: "plus", variant: "ghost", size: "icon-sm", tooltip: `${m ?? "This computer"} · New space there`, onClick: () => run("space.new", { machine: m ?? "" }) })),
-      ];
-      const mine = ordered.filter(r => (r.s.machine ?? null) === m);
-      if (!mine.length) {
-        rows.push(loading
-          ? h_flex().id(`machine-loading-${m ?? "local"}`).h(26).px(8).text_size(TEXT.xs).text_color(k.dim).child("Loading…")
-          : h_flex().id(`machine-empty-${m ?? "local"}`).h(26).px(8).gap(6).items_center().rounded(RADIUS.md).cursor_pointer().text_size(TEXT.xs).text_color(k.dim).hover(s => s.bg(k.accent).text_color(k.foreground)).tooltip(`${m ?? "This computer"} · New space there`).on_click(() => run("space.new", { machine: m ?? "" })).child(Icon("plus", { size: 12 })).child("New space there"));
-      } else rows.push(...mine.flatMap(withTerms));
-      return inFolder ? [v_flex().id(`machine-block-${m ?? "local"}`).pl(12).children(rows)] : rows;
-    };
-    const out = [...lead, head];
-    for (const item of arrangeFolders(groups, [null, ...machineNames].map(machineKey))) {
-      if (item.kind === "machine") {
-        out.push(...machineBlock(machineOfKey(item.key), false));
-        continue;
-      }
-      const { folder, members } = item;
-      const inside = members.map(machineOfKey);
-      const urgent = ordered.find((r) => inside.includes(r.s.machine ?? null) && ["blocked", "failed", "done"].includes(agentStatus(r.s.status)));
-      out.push(this.folderHeader(k, folder, inside.length, urgent ? agentStatus(urgent.s.status) : null, inside.length > 0 && inside.every(isUp)));
-      if (folder.folded) continue;
-      if (!members.length) out.push(h_flex().id(`folder-empty-${folder.id}`).h(24).pl(28).text_size(TEXT.xs).text_color(k.dim).child("Right-click a machine to move it here"));
-      for (const m of inside) out.push(...machineBlock(m, true));
-    }
-    return out;
-  }
-
-  /** A Spaces folder's header: chevron, folder icon, name and machine count, a dot when an agent inside needs a look,
-   * and whether all its machines are connected; a click folds it, a right-click renames or deletes it. */
-  folderHeader(k, folder, count, status, connected) {
-    return h_flex()
-      .id(`folder-${folder.id}`)
-      .h(26)
-      .px(8)
-      .mt(4)
-      .gap(6)
-      .items_center()
-      .rounded(RADIUS.md)
-      .cursor_pointer()
-      .text_size(TEXT.sm)
-      .text_color(k.mutedFg)
-      .hover((st) => st.bg(k.accent).text_color(k.foreground))
-      .tooltip(`${folder.name}  (click to ${folder.folded ? "open" : "fold"}, right-click for more)`)
-      .on_click(() => setShared(FOLDERS, toggleFolders(shared(FOLDERS), folder.id)))
-      .on_mouse_down("right", () =>
-        openMenu(
-          [
-            { label: folder.folded ? "Open" : "Fold", icon: folder.folded ? "chevron-down" : "chevron-right", command: `folder:fold|${folder.id}` },
-            { label: "Rename…", icon: "pencil", command: `folder:rename|${folder.id}` },
-            "separator",
-            { label: "Delete folder", icon: "trash-2", command: `folder:delete|${folder.id}` },
-          ],
-          { width: 200 },
-        ),
-      )
-      .child(Icon(folder.folded ? "chevron-right" : "chevron-down", { size: 12, color: k.dim }))
-      .child(Icon(folder.folded ? "folder" : "folder-open", { size: 14 }))
-      .child(div().flex_shrink_1().min_w(0).truncate().font_medium().child(folder.name))
-      .child(div().text_size(TEXT.xs).text_color(k.dim).child(String(count)))
-      .child(div().flex_1())
-      .when(Boolean(status), (e) => e.child(div().size(7).flex_none().rounded(4).bg(statusColor(k, status))))
-      .when(count > 0, (e) => e.child(div().size(6).flex_none().rounded(3).bg(connected ? k.success : k.dim).tooltip(connected ? "all connected" : "not all connected")));
+    return [...lead, head, ...ordered.flatMap(withTerms)];
   }
 
   /** A space row's chevron: folds its terminal lines away or back, without selecting the space. */

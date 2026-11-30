@@ -22,9 +22,9 @@ light). Type is Geist for the UI and Geist Mono 14 for terminals.
   - **Bell**, 52px: notifications, with a dot when some are unread.
 - **Body**, a row:
   - **Sidebar**, 256px (folds to a 44px rail), on `chrome`. The Flow sidebar (`{app: "sidebar"}`) fills it: "Search
-    or run…", the 5h and 7d quota bars, the app icons (Home, To-do, Runbook, Meetings, …), the **Needs you**
-    cards, then the spaces with what runs in each, machine by machine, in folders. Herdr's `workspace-chrome` footer
-    (69px: Settings, Add machine) sits at its foot.
+    or run…", the 5h and 7d quota bars, the app icons (Home, GitLab, Notion, Machines, Runbook, Meetings, …), the
+    **Needs you** cards, then the threads as cards and the other spaces with what runs in each, a machine named on the
+    ones that live on another. Herdr's `workspace-chrome` footer (69px: Settings, Add machine) sits at its foot.
   - **Center**, a stack with 10px padding on the `canvas` (`#0c1012` dark). Each view is a card with a 14px radius, the
     `background` color (`#12171a` dark, `#fbfaf7` light), no border, and a medium shadow. One shows at a time:
     - **Home** (first): the greeting, the tiles, the **Next move** callout, a box per machine with its agents' cards,
@@ -33,7 +33,9 @@ light). Type is Geist for the UI and Geist Mono 14 for terminals.
       focused pane, other panes veiled at 25%, a 30px Flow header on each), or the focused agent alone under its 34px
       head. The hidden **side panel**, 440px (280–900), sits on the right, a bordered card holding Show, Review,
       Runbook, Files, Changes and the side browser, with a 44px activity bar of their icons.
-    - **GitLab, Notion, Runbook, To-do, Meetings, Monitor, Routines, Mail**: one full card each. Notion's is a
+    - **GitLab, Notion, Machines, Runbook, To-do, Meetings, Monitor, Routines, Mail**: one full card each. Machines
+      lists this computer and the ones added in Herdr, their state, their folders and the spaces on each, with a new
+      space there and a click that shows a space. Notion's is a
       page list beside the page, hidden and shown with `s`: the page with its icon and title, properties and content,
       its databases as kanban boards, inline ones drawn inside the page, cards moving between columns, done columns
       behind `d`.
@@ -67,8 +69,8 @@ in `keys.json` under `layout:flow`). Flow differs in four ways:
   `chrome`). `center` holds `home` (row, gap 10: `home-board` and the hidden `home-agent` 600px card), `work` (row,
   gap 10: the `view` stack of `main` (the active tab, pane cards) and `agent`, then the hidden `panel` row 440px with
   its `panel-body` stack of `show`, `review`, `runbook-panel`, `files`, `changes`, `web` and the `activity` bar 44),
-  and the `runbook`, `todo`, `meetings`, `monitor`, `routines`, `mail` cards. `floating`: `queue`, edge left,
-  align end, peek 44.
+  the `machines` card, and the `runbook`, `todo`, `meetings`, `monitor`, `routines`, `mail` cards. `floating`: `queue`,
+  edge left, align end, peek 44.
 - **One mod** `mods/flow/` (`mod.json`: `place: none`, focusable, the URL link handler). Every block is the same mod
   with `props.app`, and so is every overlay it opens. `main.js` maps the name to a view class, `hub.js` talks to
   cockpit's hub, and `ui.js` is the design kit.

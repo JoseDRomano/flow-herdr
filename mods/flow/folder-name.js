@@ -1,4 +1,4 @@
-// The dialog that names a Spaces folder: a new one (`props.machine` moves that machine into it) or an existing one
+// The dialog that names a folder of machines: a new one (`props.machine` moves that machine into it) or an existing one
 // (`props.id`, renamed). Enter saves, Esc cancels; it writes the folders to shared state itself.
 
 import { div } from "gpui-kit";
@@ -55,7 +55,7 @@ export default class FolderName {
       .text_color(k.foreground)
       .child(h_flex().items_center().child(div().flex_1().text_size(TEXT.lg).font_semibold().child(p.id ? "Rename folder" : "New folder")).child(div().text_size(TEXT.xs).text_color(k.dim).child("Esc")))
       .child(h_flex().child(TextField(this.input)))
-      .when(!p.id, (e) => e.child(div().text_size(TEXT.xs).text_color(k.dim).child(p.machine ? "The machine moves into it. Right-click other machines to add them." : "Right-click a machine in Spaces to move it into this folder.")))
+      .when(!p.id, (e) => e.child(div().text_size(TEXT.xs).text_color(k.dim).child(p.machine ? "The machine moves into it. Right-click other machines to add them." : "Right-click a machine in Machines to move it into this folder.")))
       .child(
         h_flex()
           .pt(4)

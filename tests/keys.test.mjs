@@ -229,6 +229,24 @@ test("each layout has its runner, and every palette entry reaches exactly one ha
   }
 });
 
+test("every screen of the Flow layout has its block there, and flow.go opens it", async () => {
+  const { mod, calls } = await fixture();
+  for (const layout of ["flow", "flow-mist", "flow-daylight"]) {
+    const ids = new Set();
+    const walk = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (node.id) ids.add(node.id);
+      for (const child of [...(node.children ?? []), ...(node.floating ?? [])]) walk(child);
+    };
+    walk(await json(new URL(`layouts/${layout}.json`, app)));
+    const missing = mod.screensOf("flow").list.map((s) => s.child).filter((child) => !ids.has(child));
+    assert.deepEqual(plain(missing), [], `${layout}: a screen with no block to show`);
+  }
+  const { cx } = context();
+  assert.equal(mod.runCommand("go:machines", cx, "flow"), true);
+  assert.deepEqual(plain(calls[0]), ["layout.select", { stack: "center", child: "machines" }]);
+});
+
 /** The palette entries of a layout that reach no handler there, or more than one, as `<action> <handlers>`. */
 async function paletteProblems(mod, layout) {
   const views = await layoutViews(layout);
