@@ -4,7 +4,6 @@
 
 import { notify, window as win } from "herdr";
 import * as hub from "./hub.js";
-import { openUpdate } from "./update.js";
 import { MR_URL } from "./gitlab.js";
 
 const LEVEL = { "🔴": "error", "❌": "error", "⚠️": "warning", "✅": "success", "🟢": "success", "🚀": "success" };
@@ -57,13 +56,14 @@ export function rowOf(target) {
 }
 
 /**
- * What a toast's click asks, which only ever navigates: a URL opens, the update its dialog, the rest goes through
- * `cockpit focus` (rows, spaces, tabs), a button's action as the row it is about.
+ * What a toast's click asks, which only ever navigates: a URL opens, the rest goes through `cockpit focus` (rows,
+ * spaces, tabs), a button's action as the row it is about. Flow follows no cockpit update, so its old update targets
+ * do nothing.
  */
 export function follow(target, cx) {
+  if (target === "update") return;
   const row = rowOf(target);
   if (/^https?:\/\//.test(row)) cx.spawn(async () => hub.openUrl(row));
-  else if (target === "update") openUpdate();
   // A remote desk refuses what needs its own terminals: the click says so instead of going nowhere.
   else cx.spawn(async () => hub.cockpit(["focus", row]).catch((e) => notify({ title: "Could not follow it", body: String(e?.message ?? e), level: "warning", timeout: 5000 })));
 }

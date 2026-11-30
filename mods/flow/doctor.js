@@ -11,7 +11,6 @@ import { props, shared, setShared, openOverlay, closeOverlay, notify, run, updat
 import * as hub from "./hub.js";
 import { MOVE_FIRST } from "./person.js";
 import { openInEditor, editorLabel } from "./editor.js";
-import { versions, checkNow, versionLine, openUpdate } from "./update.js";
 import { shownLayout } from "./screens.js";
 import { openGitlabForm, readGitlab, GITLAB_SHARED } from "./gitlab-form.js";
 import { SECTIONS } from "./gitlab.js";
@@ -567,9 +566,8 @@ export default class Settings {
     this.fields = new Map();
     this.drafts = {};
     this.field = null;
-    /** What runs and what is published, and whether a check asked for is under way. */
-    this.v = null;
-    this.checking = false;
+    /** The installed cockpit's version, for the header; Flow asks nothing about what is published. */
+    this.version = null;
     this.editor = "your editor";
     /** The fix asked about, with the report it was shown from. */
     this.asking = null;
@@ -587,7 +585,7 @@ export default class Settings {
     this.scroll = ScrollHandle ? ScrollHandle.new() : null;
     this.check(cx, true);
     this.follow(cx);
-    this.readVersions(cx);
+    this.readVersion(cx);
     // What config.json says of GitLab, shared so the card shows it; the dialog shares it again when it changes.
     void readGitlab();
   }
@@ -610,26 +608,17 @@ export default class Settings {
   }
 
   /**
-   * The versions as the files say them, with no look at what is published, and the editor's name for its button. A read
-   * the window never answers (one made while a layout switches) is given up and made again.
+   * The installed cockpit's version for the header, and the editor's name for its button. A read the window never
+   * answers (one made while a layout switches) is given up and made again.
    */
-  readVersions(cx) {
+  readVersion(cx) {
     cx.spawn(async (cx) => {
-      for (let tries = 0; tries < 3 && !this.v; tries++) this.v = await hub.within(cx, versions(), READ_MS, "the versions").catch(() => null);
+      for (let tries = 0; tries < 3 && !this.version; tries++) {
+        const install = await hub.within(cx, hub.install(), READ_MS, "the cockpit install").catch(() => null);
+        this.version = install?.version ?? null;
+      }
       cx.notify();
       this.editor = await hub.within(cx, editorLabel(), READ_MS, "the editor's name").catch(() => this.editor);
-      cx.notify();
-    });
-  }
-
-  /** One click or `u`: asks the hub to look at what is published now, and shows what it found or why it failed. */
-  checkUpdates(cx) {
-    if (this.checking) return;
-    this.checking = true;
-    cx.notify();
-    cx.spawn(async (cx) => {
-      this.v = await checkNow(cx);
-      this.checking = false;
       cx.notify();
     });
   }
@@ -970,7 +959,6 @@ export default class Settings {
       return true;
     }
     if (s === "escape") this.dismiss();
-    else if (s === "u") this.checkUpdates(cx);
     else if (s === "shift-r" || s === "r") this.check(cx);
     else if (/^[1-9]$/.test(s) && TABS[Number(s) - 1]) this.show(TABS[Number(s) - 1]);
     else if (s === "a" && this.tab === "health") (this.all = !this.all), (this.at = 0), (this.pointed = true);
@@ -1350,8 +1338,8 @@ export default class Settings {
   }
 
   /**
-   * The window shows `name` instead, as the update dialog's Try does: a toast says how to come back. Only a click on its
-   * button calls it, and the layout shown already changes nothing.
+   * The window shows `name` instead: a toast says how to come back. Only a click on its button calls it, and the layout
+   * shown already changes nothing.
    */
   useLayout(name) {
     const choice = LAYOUT_CHOICES.find((l) => l.name === name);
@@ -2142,7 +2130,7 @@ export default class Settings {
 
   render(cx) {
     const k = tokens();
-    const line = versionLine(this.v, { checking: this.checking });
+    const line = this.version ? `Cockpit ${this.version}` : "Cockpit";
     const narrow = (this.width ?? SHEET) < 720;
     // The sheet's own mark follows the section in front, so the header says where you are before the body does.
     const section = NAV.find((n) => n.id === this.tab) ?? NAV[0];
@@ -2205,23 +2193,7 @@ export default class Settings {
               .min_w(0)
               .gap(2)
               .child(div().text_size(TEXT.lg).font_semibold().child("Flow settings"))
-              .child(div().id("settings-version").truncate().text_size(TEXT.sm).text_color(line.state === "failed" ? k.destructive : k.mutedFg).tooltip(line.text).child(line.text)),
-          )
-          .when(this.checking, (e) => e.child(Spinner({ size: 14, color: k.mutedFg })))
-          .when(line.update && !this.checking, (e) =>
-            e.child(Button("settings-update", { label: narrow ? "Update" : `Update to ${this.v.latest}`, icon: "arrow-up", size: "sm", tooltip: `What ${this.v.latest} changes, and Install`, onClick: () => (this.dismiss(), openUpdate({ person: true })) })),
-          )
-          .child(
-            Button("settings-check", {
-              label: "Check for updates",
-              icon: "refresh-cw",
-              variant: "outline",
-              size: narrow ? "icon-sm" : "sm",
-              kbd: "U",
-              disabled: this.checking,
-              tooltip: narrow ? "Check for updates  U" : "Ask now whether a newer cockpit is published",
-              onClick: (_e, cx) => this.checkUpdates(cx),
-            }),
+              .child(div().id("settings-version").truncate().text_size(TEXT.sm).text_color(k.mutedFg).tooltip("The cockpit hub Flow draws its data from. Flow never checks for or installs cockpit updates.").child(line)),
           )
           .child(Button("settings-close", { icon: "x", variant: "ghost", size: "icon", tooltip: "Close  esc", onClick: () => this.dismiss() })),
       )

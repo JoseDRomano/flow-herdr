@@ -51,7 +51,8 @@ in `keys.json` under `layout:flow`). Flow differs in four ways:
 
 - A notification's click on an app's row (to-do, runbook, meetings, monitor, routines, mail) or on an app's space
   shows it in Flow; one on a PR opens its page, as Flow has no inbox. It doesn't run `cockpit focus`, which would switch the window to cockpit's layout.
-- After a cockpit update, Flow shows what changed and the new options, and offers no layout to try.
+- Flow has no cockpit Update tag and no update dialog: it never reads `update.json` or installs a release. Run
+  `cockpit update` yourself when you want one.
 - Flow settings' Look tab shows the three Flow looks alone, and sessions cockpit drives without a terminal are listed but
   can't be opened: Flow has no chat to read them in.
 - A split onto another machine (a terminal's right-click **Split right on…** / **Split down on…**) always runs from

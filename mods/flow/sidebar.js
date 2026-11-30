@@ -15,7 +15,6 @@ import { show, showWork, screens } from "./screens.js";
 import { GITLAB_ORANGE } from "./gitlab-data.js";
 import { togglePalette, openRecap, hint, keyFor, keyText, lend, askResolve } from "./commands.js";
 import { openWaitForm } from "./wait-form.js";
-import { UpdateTag, pending as pendingUpdate } from "./update.js";
 import { SettingsLink, HerdrLinks } from "./doctor.js";
 import { openUsage, inkOn } from "./usage.js";
 import { THREADS, KINDS, kindOf, settle as settleThreads, split as splitThreads, unbridged, bridged, activity, ago, threadFolder, normalize as threadsOf, dropSlot, moveTo, DRAG_PX, waitOrder, dueWaits, reminded, resume as resumeThread, checkWords } from "./threads.js";
@@ -103,7 +102,6 @@ export default class Sidebar {
     this.threadDrag = null;
     this.dragEnded = false;
     this.cardHeights = new Map();
-    this.update = null;
     this.agents = new AgentsModel();
     this.agents.loadPins();
     this.agents.follow(cx, (value, before, cx) => this.agentsChanged(value, before, cx));
@@ -117,18 +115,6 @@ export default class Sidebar {
         if (Array.isArray(pinned)) this.spaces = pinned.map((s) => (typeof s === "string" ? s : s.name));
       } catch {}
       cx.notify();
-    });
-    // The hub writes update.json every six hours; a window left open picks a newer cockpit up on its own.
-    cx.spawn(async (cx) => {
-      for (;;) {
-        try {
-          this.update = await pendingUpdate();
-        } catch {
-          this.update = null;
-        }
-        cx.notify();
-        await hub.sleep(cx, 5 * 60 * 1000);
-      }
     });
     // The sidebar is in every layout: it is where a page an agent opens brings the side panel to the browser.
     this.web = followBrowser(cx);
@@ -353,7 +339,6 @@ export default class Sidebar {
           // The agents list stays out (each space lists what runs in it); it shows only to start a stopped hub.
           .when(!rail, (e) => e.children([UndoRow("band-undo", model), ...this.bandRows(k, band), ...(model.down && !rows.length ? this.agentRows(k, rows, band, cx) : []), ...this.spaceRows(k, cx)].filter(Boolean))),
       )
-      .when(Boolean(this.update), (e) => e.child(UpdateTag("update-tag", this.update, { rail })))
       .child(div().mt(8).h(1).bg(alpha(k.border, 0.8)))
       .child(div().pt(4).child(SettingsLink("sidebar-settings", { rail })))
       .child(HerdrLinks("sidebar-herdr", { rail }));

@@ -592,10 +592,11 @@ export default class ThreadForm {
       .p(4)
       .gap(1)
       .overflow_y_scrollbar()
-      .rounded(RADIUS.md)
+      .rounded(RADIUS.lg)
       .border_1()
       .border_color(k.border)
-      .bg(k.background)
+      // A floating surface stays opaque in a look whose cards are glass: the folder list behind it must not show through.
+      .bg(k.popover)
       .shadow_lg()
       .children(rows.map(row));
   }

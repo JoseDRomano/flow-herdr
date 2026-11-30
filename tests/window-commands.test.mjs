@@ -86,7 +86,6 @@ async function fixture({ layout = "flow", shown = "home", sandbox = false, focus
     'export { default as Notion } from "./notion.js";',
     'export { default as Palette } from "./palette.js";',
     'export { default as Recap } from "./recap.js";',
-    'export { default as Update } from "./update.js";',
     'export { default as Settings } from "./doctor.js";',
   ].join(" ");
   const m = new SourceTextModule(entry, { context });
@@ -135,6 +134,7 @@ test("a toast's target, a button's included, only ever navigates: a PR's page, e
     const mr = "https://gitlab.acme.example/acme/api/-/merge_requests/7";
     for (const t of [`act:merge:${pr}`, `act:rerun:${pr}/checks`, `act:review:${pr}`, `act:ci:${pr}`, "act:plan:eng-1", "act:routine:sweep", `herdr-app:act:merge:${pr}`, "inbox:ENG-2", "resume", `act:review:${mr}`, `act:ci:${mr}/pipelines`])
       assert.equal(mod.runCommand(`target:${t}`, cx, layout), true);
+    const openedBefore = overlays.length;
     assert.equal(mod.runCommand("target:update", cx, layout), true);
     await settled();
     assert.deepEqual(plain(urls), [pr, pr, pr, pr, pr, mr, mr], "a PR's or a GitLab merge request's button opens its page: Flow has no inbox");
@@ -142,7 +142,7 @@ test("a toast's target, a button's included, only ever navigates: a PR's page, e
       ["focus", "inbox:ENG-1"], ["focus", "routine:sweep"], ["focus", "inbox:ENG-2"], ["focus", "resume"],
     ], "rows, never `cockpit focus act:…`; resume stays, as `cockpit focus resume` does");
     assert.equal(acts.length, 0);
-    assert.equal(overlays.at(-1)?.props?.app, "update", "the update's click opens its dialog, where the person installs it");
+    assert.equal(overlays.length, openedBefore, "Flow follows no cockpit update, so its old update target opens nothing");
   }
 });
 
@@ -566,7 +566,7 @@ const SHAPES = {
   "next-waiting": ["next-waiting", "nav"], "next:blocked": ["next:blocked", "nav"], "next:done": ["next:done", "nav"],
   panel: ["panel", "nav"], "panel:": ["panel:review", "nav"], "doc:": ["doc:deploy", "nav"], "go:": ["go:runbook", "nav"], pr: ["pr", "nav"], ticket: ["ticket", "nav"],
   resume: ["resume", "allowed"], "link:": ["link:https://acme.example/x", "nav"], "target:": [`target:act:merge:${PR}`, "nav"],
-  update: ["update", "nav"], settings: ["settings", "nav"], "settings:": ["settings:health", "nav"], diagnostics: ["diagnostics", "nav"], usage: ["usage", "nav"], start: ["start", "nav"],
+  settings: ["settings", "nav"], "settings:": ["settings:health", "nav"], diagnostics: ["diagnostics", "nav"], usage: ["usage", "nav"], start: ["start", "nav"],
   kit: ["kit", "nav"], "kit:": ["kit:charts", "nav"], "code:open:": ["code:open:/Users/me/code/api/README.md", "nav"],
   home: ["home", "nav"], "agent-view": ["agent-view", "nav"], dismiss: ["dismiss", "act"], "dismiss:": ["dismiss:back", "act"],
   // The palette's catalogue and keys.json, as written there.
@@ -612,8 +612,7 @@ const SHAPES = {
   "notion:card:*": ["notion:card:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "nav"], "notion:open:*": ["notion:open:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "nav"],
   "notion:move:*:*": ["notion:move:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:Done", "act"],
   thread: ["thread", "nav"], "thread:": ["thread:release|s1", "act"], "thread:kind|*|*": ["thread:kind|s1|bug", "act"], "thread:release|*": ["thread:release|s1", "act"],
-  "thread:confirm|*": ["thread:confirm|s1", "nav"], "thread:resolve|*": ["thread:resolve|s1", "act"], "thread:forget|*": ["thread:forget|*", "act"],
-  "update:next": ["update:next", "act"], "update:save": ["update:save", "act"], "update:skip": ["update:skip", "act"]
+  "thread:confirm|*": ["thread:confirm|s1", "nav"], "thread:resolve|*": ["thread:resolve|s1", "act"], "thread:forget|*": ["thread:forget|*", "act"]
 };
 
 /** The command shapes the mod's sources register: menu items, `run("cockpit.…")`, the catalogue, keys.json, the runner. */
@@ -683,17 +682,14 @@ function views(mod, f) {
     togglePin: () => f.effects.push("notion pin"), toggleDone: () => f.effects.push("notion done"), refreshBoard: () => f.effects.push("notion refresh") });
   const palette = Object.create(mod.Palette.prototype);
   Object.assign(palette, { input: { set_value: () => f.effects.push("palette typed") }, changed() {}, sheet: null, dismiss() {}, setSheet() {} });
-  // The update dialog on the options an update brought, one picked differently, and Flow settings on its Options tab.
-  const update = Object.create(mod.Update.prototype);
-  Object.assign(update, { p: {}, phase: "after", steps: ["options"], at: 0, picks: { "chat.nextSteps": true }, row: 0, saving: false, done: null, error: null, pointed: true, hint: null, person: false, noted: new Set(),
-    after: { from: "0.40.3", to: "0.41.0", notes: [], options: [{ key: "chat.nextSteps", value: false }] }, dismiss: () => f.effects.push("update closed") });
+  // Flow settings on its Options tab.
   const settings = Object.create(mod.Settings.prototype);
   Object.assign(settings, { p: {}, tab: "options", all: false, at: 0, optionAt: 0, pointed: true, asking: null, report: null, toasts: toasts(), handle: focus(), rowAt: {},
     options: [{ key: "chat.nextSteps", title: "Suggest next prompts", kind: "toggle", value: false }, { key: "agents.pace", title: "Pace of the 7-day limit", kind: "choice", value: "week", choices: [{ value: "week", label: "Whole week" }, { value: "weekdays", label: "Weekdays" }] }],
-    saving: new Set(), errors: {}, fields: new Map(), drafts: {}, field: null, hubState: "live", v: null, checking: false });
-  const all = { sidebar, home: h, runbook, monitor, routines, mail, meetings, todo, show, start, review, code, gitlab, notion, palette, update, settings };
+    saving: new Set(), errors: {}, fields: new Map(), drafts: {}, field: null, hubState: "live", version: null });
+  const all = { sidebar, home: h, runbook, monitor, routines, mail, meetings, todo, show, start, review, code, gitlab, notion, palette, settings };
   const armed = () => ({ home: h.confirm, runbook: runbook.confirm, monitor: monitor.confirm, routines: routines.confirm, startTyped: start.started, homeSel: h.sel, picked: runbook.picked.size,
-    options: update.pointed && settings.pointed ? null : "armed", updateStep: update.at });
+    options: settings.pointed ? null : "armed" });
   return { all, armed };
 }
 
@@ -703,7 +699,7 @@ function effects(f, since) {
   const out = [...f.effects.slice(since.effects)];
   out.push(...f.acts.slice(since.acts).map((a) => `act ${a.app} ${a.action}`));
   out.push(...f.requests.slice(since.requests).map((r) => `request ${r.app} ${r.action}`));
-  out.push(...f.clis.slice(since.clis).filter((a) => !(a[0] === "focus" && a.length === 2 && !/^(herdr-app:)?act:/.test(a[1]) && a[1] !== "update")).map((a) => `cockpit ${a.join(" ")}`));
+  out.push(...f.clis.slice(since.clis).filter((a) => !(a[0] === "focus" && a.length === 2 && !/^(herdr-app:)?act:/.test(a[1]))).map((a) => `cockpit ${a.join(" ")}`));
   out.push(...f.calls.slice(since.calls).filter(([name]) => !NAV_RUNS.has(name) && !(name.startsWith("flow.") && !/~[0-9a-f]{32}$/.test(name))).map(([name]) => `run ${name}`));
   out.push(...f.sets.slice(since.sets).filter((k) => k === "review.to" || k === "flow.queue.for" || k === "flow.spaces.groups" || k === "flow.threads").map((k) => `shared ${k}`));
   return out;
@@ -746,7 +742,7 @@ test("every registered command, sent from outside the window, does nothing but n
       if (kind === "allowed") continue;
       assert.deepEqual(did, [], `${layout}: \`${sample}\` (${shape}) acts without its key`);
       const armed = plain(v.armed());
-      assert.deepEqual(armed, { home: null, runbook: null, monitor: null, routines: null, startTyped: false, homeSel: null, picked: 0, options: null, updateStep: 0 }, `${layout}: \`${sample}\` arms a confirm or picks something`);
+      assert.deepEqual(armed, { home: null, runbook: null, monitor: null, routines: null, startTyped: false, homeSel: null, picked: 0, options: null }, `${layout}: \`${sample}\` arms a confirm or picks something`);
     }
   }
 });

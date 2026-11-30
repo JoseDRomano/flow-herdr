@@ -7,7 +7,6 @@ import { fleet, goToAgent } from "./fleet.js";
 import { show, showWork, screens, screensOf, layoutName, shownLayout, nodeOf, agentInView } from "./screens.js";
 import { shownScreen } from "./front.js";
 import { follow } from "./notify.js";
-import { openUpdate } from "./update.js";
 import { openCode } from "./code.js";
 import { openSettings } from "./doctor.js";
 import { openUsage } from "./usage.js";
@@ -69,7 +68,7 @@ const entry = (command, title, icon, group, words, more = {}) => ({ command, tit
 export const CATALOGUE = [
   entry("flow.palette", "Search or run a command", "search", "Window", "palette find"),
   entry("flow.keys", "Keys", "keyboard", "Window", "shortcuts keybindings help sheet"),
-  entry("flow.settings", "Flow settings", "sliders-horizontal", "Window", "options preferences config version update check switch toggle"),
+  entry("flow.settings", "Flow settings", "sliders-horizontal", "Window", "options preferences config version cockpit switch toggle"),
   entry("flow.settings:health", "Flow settings: Health", "shield-check", "Window", "doctor diagnostics checks report setup getting started hub fix"),
   entry("flow.settings:agents", "Flow settings: Agents", "bot", "Window", "installed providers can start resume fork tools name quota"),
   entry("flow.settings:layout", "Flow settings: Look", "palette", "Window", "layout flow mist daylight look switch screenshot theme"),
@@ -488,7 +487,6 @@ const WINDOW = {
   "link:": (url, cx) => /^https?:\/\//.test(url) && cx.spawn(async () => hub.openUrl(url)),
   // A notification's row, a URL or a space: it only ever navigates (notify.js).
   "target:": (target, cx) => follow(target, cx),
-  update: (_a, _cx, ctx) => openUpdate({ person: ctx.person }),
   // Opened by a menu, the palette or a key of the window's, the sheet counts what it shows as seen; by a bare command, not.
   settings: (_a, _cx, ctx) => openSettings({ person: ctx.person }),
   "settings:": (tab, _cx, ctx) => openSettings({ tab, person: ctx.person }),

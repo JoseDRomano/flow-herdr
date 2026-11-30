@@ -70,14 +70,13 @@ function drawing() {
 
 /**
  * A mod (`entry`, doctor.js by default) on a fake hub: `cockpit` answers with `stdout`, or each run with the next of
- * `answers` (a function, so a test can hold one back); `act` records its calls, saves an option as the hub would
- * (`refuse[key]` says why not) and checks for updates as `published` says; `subscribe` gives the options view and the
- * link's state, which `link(state)` changes.
+ * `answers` (a function, so a test can hold one back); `act` records its calls and saves an option as the hub would
+ * (`refuse[key]` says why not); `subscribe` gives the options view and the link's state, which `link(state)` changes.
  */
 async function fixture(stdout = JSON.stringify(REPORT), answers = null, { entry = "./doctor.js", layout = "flow" } = {}) {
   const acts = [], ran = [], opened = [], closed = [], started = [], subs = [], executed = [], commands = [], notices = [];
   const d = drawing();
-  const state = { options: OPTIONS.map((o) => ({ ...o })), refuse: {}, hub: "live", failure: null, files: {}, published: { latest: "0.40.4" }, startFails: null, stops: 0, viewFails: false };
+  const state = { options: OPTIONS.map((o) => ({ ...o })), refuse: {}, hub: "live", failure: null, files: {}, startFails: null, stops: 0, viewFails: false };
   const view = () => ({ next: "0.41.0", sections: SECTIONS, options: state.options.map((o) => ({ ...o })), in_file: IN_FILE, path: "/Users/me/.config/cockpit/config.json", update: null, layout: null });
   const context = createContext({ console });
   const shared = new Map([["layout", layout]]);
@@ -111,16 +110,6 @@ async function fixture(stdout = JSON.stringify(REPORT), answers = null, { entry 
           const saved = key === "brief.at" ? String(value).padStart(5, "0") : value;
           state.options = state.options.map((o) => (o.key === key ? { ...o, value: saved, seen: true } : o));
           return { note: `${key} saved` };
-        }
-        if (app === "update" && action === "check") {
-          const at = 1793611600000;
-          const path = "/Users/me/.cache/cockpit/update.json";
-          if (state.published.error) {
-            state.files[path] = JSON.stringify({ ...JSON.parse(state.files[path] ?? "{}"), at, error: { message: state.published.error, at } });
-            return { note: "", error: `check: ${state.published.error}` };
-          }
-          state.files[path] = JSON.stringify({ at, current: "0.40.4", latest: state.published.latest, dev: Boolean(state.published.dev), notes: [] });
-          return { note: "ok" };
         }
         if (app === "doctor" && action === "fix_all") return state.fixAll ?? { note: "Fixed 2\nrunning gh auth login in the actions space\nrefresh requested, it lands within a minute" };
         return { note: "running gh auth login in the actions space" };
@@ -681,59 +670,14 @@ test("the options are drawn section by section, each with its default, then what
   assert.deepEqual(scrolled, [s.rowAt[`option:${s.options[0].key}`], s.rowAt.end]);
 });
 
-test("the header says the installed and published versions, and one click checks now", async () => {
+test("the header says the installed cockpit's version and never looks for a newer one", async () => {
   const f = await fixture();
-  const path = "/Users/me/.cache/cockpit/update.json";
-  const now = 1793611600000 + 4 * 60_000;
-  const { versionLine } = await (await fixture(undefined, null, { entry: "./update.js" })).mod;
-  assert.deepEqual(plain(versionLine(null)), { text: "Cockpit", state: "never", update: false });
-  assert.equal(versionLine({ current: "0.40.4", latest: null, at: null }).text, "Cockpit 0.40.4 · updates not checked yet");
-  assert.deepEqual(plain(versionLine({ current: "0.40.4", latest: "0.40.4", at: 1793611600000, newer: false }, { now })), { text: "Cockpit 0.40.4 · up to date · checked 4 min ago", state: "current", update: false });
-  assert.deepEqual(plain(versionLine({ current: "0.40.4", latest: "0.41.0", at: 1793611600000, newer: true }, { now })), { text: "Cockpit 0.40.4 · 0.41.0 is out · checked 4 min ago", state: "out", update: true });
-  assert.deepEqual(plain(versionLine({ current: "0.40.4", latest: "0.41.0", at: 1793611600000, newer: true, dev: true }, { now })), { text: "Cockpit 0.40.4, your own build · 0.41.0 is published · checked 4 min ago", state: "out", update: false });
-  assert.equal(versionLine({ current: "0.40.4", latest: "0.41.0", newer: true }, { checking: true }).text, "Cockpit 0.40.4 · checking for updates…");
-  assert.deepEqual(plain(versionLine({ current: "0.40.4", latest: "0.40.4", at: 5, error: "GitHub could not be reached (io: timeout)" })), { text: "Cockpit 0.40.4 · the check failed: GitHub could not be reached (io: timeout)", state: "failed", update: false });
-
-  // Opening the sheet reads the files and asks nobody.
-  const { s, cx, settled } = await sheet(f);
-  assert.deepEqual(plain(s.v), { current: "0.40.4", latest: null, at: null, dev: false, newer: false, error: null });
-  assert.equal(f.acts.filter(([app]) => app === "update").length, 0);
-  // One click: checking… while the hub looks, then what it found.
-  f.state.published = { latest: "0.41.0" };
-  s.checkUpdates(cx);
-  assert.equal(s.checking, true);
-  s.checkUpdates(cx);
-  await settled();
-  assert.deepEqual(plain(f.acts.filter(([app]) => app === "update").map((a) => a.slice(0, 3))), [["update", "check", []]], "a second click while it checks asks once");
-  assert.deepEqual([s.checking, s.v.latest, s.v.newer, s.v.error], [false, "0.41.0", true, null]);
-  assert.equal(versionLine(s.v, { now: s.v.at }).text, "Cockpit 0.40.4 · 0.41.0 is out · checked just now");
-  // `u` asks again, from any key: it only reads. Up to date.
-  f.state.published = { latest: "0.40.4" };
-  s.key({ keystroke: "u", injected: true }, cx);
-  await settled();
-  assert.equal(versionLine(s.v, { now: s.v.at }).text, "Cockpit 0.40.4 · up to date · checked just now");
-  // A check that fails says why, keeps the last version read, and the next one that works clears it.
-  f.state.published = { error: "GitHub could not be reached (io: Connection refused)" };
-  s.checkUpdates(cx);
-  await settled();
-  assert.equal(s.v.error, "GitHub could not be reached (io: Connection refused)");
-  assert.equal(versionLine(s.v).text, "Cockpit 0.40.4 · the check failed: GitHub could not be reached (io: Connection refused)");
-  assert.equal(JSON.parse(f.state.files[path]).latest, "0.40.4");
-  f.state.published = { latest: "0.40.4" };
-  s.checkUpdates(cx);
-  await settled();
-  assert.equal(s.v.error, null);
-  // Update opens the update dialog as the person's own click, and installs nothing by itself.
-  f.state.published = { latest: "0.41.0" };
-  s.checkUpdates(cx);
-  await settled();
-  const drawn = f.flat(s.render(cx));
-  const button = (label) => drawn.find((el) => el?.kids?.includes(label));
-  assert.ok(f.words(s.render(cx)).some((w) => w.startsWith("Cockpit 0.40.4 · 0.41.0 is out · checked ")), "the header's line");
-  assert.ok(button("Check for updates"), "the check stays one click away");
-  button("Update to 0.41.0").made.find(([name]) => name === "on_click")[1]({}, cx);
-  assert.deepEqual(plain(f.opened.at(-1).props), { app: "update", after: false, person: true });
-  assert.equal(f.acts.filter(([app]) => app !== "options" && app !== "update").length, 0, "nothing installs from the sheet");
+  const { s, cx } = await sheet(f);
+  assert.equal(s.version, "0.40.4");
+  assert.deepEqual(plain(f.acts.filter(([app]) => app === "update")), [], "no update check is asked for");
+  const words = f.words(s.render(cx));
+  assert.ok(words.includes("Cockpit 0.40.4"), "the installed version");
+  assert.ok(!words.some((w) => /check for updates|update to/i.test(w)), "no update button");
 });
 
 test("with the hub down the sheet still opens, says why in the error's own words, and offers Start it", async () => {
@@ -802,15 +746,6 @@ test("Open in editor reads the editor from the resolved copy, and never takes a 
   f.state.files[copy] = JSON.stringify({ editor: "--wait" });
   f.state.files[raw] = JSON.stringify({ editor: "zed" });
   assert.equal(await f.mod.editor(), "zed", "a switch is no editor");
-});
-
-test("the versions read the later of the six-hourly look and one asked for, and that look's error", async () => {
-  const f = await fixture(undefined, null, { entry: "./update.js" });
-  const path = "/Users/me/.cache/cockpit/update.json";
-  f.state.files[path] = JSON.stringify({ at: 100, looked_at: 5000, latest: "0.41.0", error: { message: "GitHub could not be reached", at: 5000 } });
-  assert.deepEqual(plain(await f.mod.versions()), { current: "0.40.4", latest: "0.41.0", at: 5000, dev: false, newer: true, error: "GitHub could not be reached" });
-  f.state.files[path] = JSON.stringify({ at: 9000, looked_at: 5000, latest: "0.41.0", error: { message: "old", at: 5000 } });
-  assert.deepEqual([(await f.mod.versions()).at, (await f.mod.versions()).error], [9000, null], "a later look that worked clears it");
 });
 
 test("a press on a toast stays the toast's: its Undo does not also press what is beneath", async () => {

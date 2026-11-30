@@ -228,8 +228,8 @@ Only workspace members can connect, and the screen shows what that account can s
 ## What stays cockpit's
 
 - The **hub and the `cockpit` binary**. Flow reads `cockpit.json` in the Herdr home to find them, runs `cockpit`
-  commands (doctor, notify, hub start) and shows cockpit's version in its settings. The sidebar's **Update** tag
-  updates cockpit, which leaves Flow's files alone.
+  commands (doctor, notify, hub start) and shows the installed cockpit's version in its settings. It never checks
+  for or installs cockpit updates: run `cockpit update` yourself when you want one.
 - What the **hub drives in the window by itself** still names cockpit's mod and layout. `cockpit focus <app>` from a
   shell switches the window to cockpit's layout. An agent's `show` tool opens its pane with cockpit's mod. A Start
   work that opens a chat runs cockpit's command. Notification clicks don't do any of this: Flow shows the row itself.

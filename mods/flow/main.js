@@ -31,7 +31,6 @@ import Changes from "./changes.js";
 import Monitor, { MonitorWindow } from "./monitor.js";
 import Routines from "./routines.js";
 import Mail from "./mail.js";
-import Update, { askAfterUpdate } from "./update.js";
 import Start from "./start.js";
 import { enter, leave, front } from "./front.js";
 import Settings from "./doctor.js";
@@ -49,7 +48,7 @@ import TerminalMenu from "./termmenu.js";
 import { TabBar, Brand } from "./tabbar.js";
 import { unkey, testKeys } from "./person.js";
 
-const VIEWS = { code: Code, reader: Reader, monitor: Monitor, "monitor-window": MonitorWindow, routines: Routines, mail: Mail, show: Show, review: Review, files: Files, changes: Changes, recap: Recap, home: Home, status: Status, bell: Bell, activity: Activity, "agent-head": AgentHead, queue: Queue, runbook: Runbook, meetings: Meetings, todo: Todo, sidebar: Sidebar, palette: Palette, menu: Menu, kit: Kit, pane: PaneHeader, update: Update, settings: Settings, diagnostics: Settings, usage: Usage, start: Start, web: Web, "folder-name": FolderName, "machine-form": MachineForm, "gitlab-form": GitlabForm, gitlab: GitlabPage, notion: Notion, machines: Machines, "thread-form": ThreadForm, "wait-form": WaitForm, "terminal-menu": TerminalMenu, tabs: TabBar, brand: Brand };
+const VIEWS = { code: Code, reader: Reader, monitor: Monitor, "monitor-window": MonitorWindow, routines: Routines, mail: Mail, show: Show, review: Review, files: Files, changes: Changes, recap: Recap, home: Home, status: Status, bell: Bell, activity: Activity, "agent-head": AgentHead, queue: Queue, runbook: Runbook, meetings: Meetings, todo: Todo, sidebar: Sidebar, palette: Palette, menu: Menu, kit: Kit, pane: PaneHeader, settings: Settings, diagnostics: Settings, usage: Usage, start: Start, web: Web, "folder-name": FolderName, "machine-form": MachineForm, "gitlab-form": GitlabForm, gitlab: GitlabPage, notion: Notion, machines: Machines, "thread-form": ThreadForm, "wait-form": WaitForm, "terminal-menu": TerminalMenu, tabs: TabBar, brand: Brand };
 
 export default class Cockpit extends View {
   init(p, cx) {
@@ -62,8 +61,6 @@ export default class Cockpit extends View {
     // A popup the mod opens says so with `popup: true`; `overlay` is the id Herdr gives any copy it opens over the window.
     this.copy = { app, overlay: Boolean(given.popup || given.overlay), scoped: Boolean(given.scope), keys: Boolean(this.view.key), at: Date.now(), beat: Date.now() };
     enter(this.copy);
-    // After an update, the window's first copy asks about what it brought, once.
-    if (!this.copy.overlay) askAfterUpdate(cx);
     // A copy beats while it lives, so one a layout switch dropped without closing it stops counting as in front. The
     // same timer is the copy's only clock: its view's `tick(cx, now)` runs on it each second.
     cx.timer.every(1000, (cx) => {
