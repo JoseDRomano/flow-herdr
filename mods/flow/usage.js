@@ -185,8 +185,9 @@ function names(list) {
   return list.length < 2 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
 }
 
-/** Each provider's logo and limits, with separate words for readings not received yet, sources not read here and plans with no limit. */
-export function QuotaGroups(quota, { id = "quota", rows = [], compact = false, big = false, mono = false, tightest = false, onClick = () => openUsage() } = {}) {
+/** Each provider's logo and limits, with separate words for readings not received yet, sources not read here and plans
+ *  with no limit. `lead` names the provider whose tightest window leads as a gauge, its other windows compact beneath. */
+export function QuotaGroups(quota, { id = "quota", rows = [], compact = false, big = false, mono = false, tightest = false, lead = null, onClick = () => openUsage() } = {}) {
   const k = tokens();
   const all = byProvider(quota, rows);
   const groups = all.filter((g) => g.windows.length);
@@ -195,7 +196,63 @@ export function QuotaGroups(quota, { id = "quota", rows = [], compact = false, b
   const labelW = Math.max(compact ? 36 : 44, ...groups.flatMap((g) => g.windows.map((q) => Math.ceil(String(q.name ?? "").length * (big ? 7 : 6.2)))));
   const size = big ? 14 : compact ? 12 : 13;
   const logo = (g, i) => AgentLogo(g, { size, color: mono ? k.mutedFg : undefined, tooltip: g.name, id: `${id}-${i}-logo` });
+  const gauge = lead ? groups.find((g) => g.agent === lead || g.icon === lead) : null;
+  /** The tightest window's figure right, its window beside the name, a fuel bar under it, and its other windows compact. */
+  const gaugeLines = (g, i) => {
+    const q = g.tightest;
+    const tone = mono ? alpha(k.foreground, 0.6) : barTone(q) === "success" ? k.quota : (k[barTone(q)] ?? k.success);
+    const p = Math.max(0, Math.min(100, fullness(q)));
+    const known = (q.percent !== null && q.percent !== undefined) || q.status === "rejected";
+    const stale = q.state === "stale";
+    const others = g.windows.filter((w) => w !== q);
+    const othersW = Math.max(22, ...others.map((w) => Math.ceil(String(w.name ?? "").length * 6.2)));
+    const note = stale ? asOfWords(q) : q.resets_words;
+    return v_flex()
+      .id(`${id}-${i}`)
+      .gap(4)
+      .when(stale, (e) => e.opacity(0.55))
+      .tooltip(q.tooltip ?? windowsWords(g.windows))
+      .cursor_pointer()
+      .on_click(onClick)
+      .child(
+        h_flex()
+          .gap(6)
+          .items_center()
+          .child(AgentLogo(g, { size: 18, color: mono ? k.mutedFg : undefined, tooltip: g.name, id: `${id}-${i}-logo` }))
+          .child(div().flex_shrink_1().min_w(0).truncate().text_size(TEXT.base).font_semibold().text_color(k.foreground).child(g.name))
+          .child(div().flex_1())
+          .child(
+            h_flex()
+              .flex_none()
+              .gap(5)
+              .items_center()
+              .when(Boolean(q.ahead), (e) => e.child(div().pb(3).text_size(TEXT.sm).text_color(tone).child("▲")))
+              .child(div().pb(3).text_size(TEXT.xs).font_medium().text_color(k.mutedFg).child(q.name ?? ""))
+              .child(div().text_size(26).font_semibold().font_family("JetBrains Mono").text_color(tone).child(valueWords(q))),
+          ),
+      )
+      .child(
+        div()
+          .relative()
+          .h(18)
+          .rounded(5)
+          .bg(k.muted)
+          .when(known, (e) => e.child(div().absolute().left(0).top(0).h_full().rounded(5).bg(tone).w(`${p}%`).transition("width", { duration: 400, easing: "ease-out" })))
+          .when(!known, (e) => e.border_1().border_color(alpha(tone, 0.6)))
+          .when(q.elapsed !== null && q.elapsed !== undefined, (e) => e.child(div().absolute().top(-2).h(22).w(2).rounded(1).bg(k.foreground).opacity(0.55).left(`${Math.min(99, q.elapsed * 100)}%`))),
+      )
+      .when(Boolean(note), (e) => e.child(div().truncate().text_size(TEXT.xs).text_color(k.mutedFg).child(note)))
+      .when(others.length > 0, (e) =>
+        e.child(
+          v_flex()
+            .pt(4)
+            .gap(3)
+            .children(others.map((w, j) => QuotaRow(w, { id: `${id}-${i}-${w.name ?? j}`, labelW: othersW, compact: true, mono, label: w.name, tooltip: w.tooltip ? `${g.name} ${w.name}: ${w.tooltip}` : undefined }))),
+        ),
+      );
+  };
   const lines = groups.map((g, i) => {
+    if (g === gauge) return gaugeLines(g, i);
     if (tightest) {
       return h_flex()
         .id(`${id}-${i}`)
@@ -295,17 +352,17 @@ export default class Usage {
       .children(children);
   }
 
-  /** One window as a bar, with its reset, freshness and source under it. */
-  window(k, q, id) {
+  /** One window as a bar, with its reset, freshness and source under it; `big` draws the tall bar with its figure inside. */
+  window(k, q, id, { big = false } = {}) {
     return v_flex()
-      .gap(3)
-      .child(QuotaRow(q, { id, labelW: 64, label: q.name }))
+      .gap(big ? 5 : 3)
+      .child(QuotaRow(q, { id, labelW: 64, label: q.name, big }))
       .child(
         h_flex()
           .pl(72)
           .gap(6)
           .text_size(TEXT.xs)
-          .text_color(k.dim)
+          .text_color(big ? k.mutedFg : k.dim)
           .when(Boolean(q.resets_words), (e) => e.child(q.resets_words).child("·"))
           .child(asOfWords(q))
           .child("·")
@@ -321,36 +378,61 @@ export default class Usage {
   providers(k, providers) {
     if (!providers.length) return [div().text_size(TEXT.sm).text_color(k.mutedFg).child("No agent is installed here.")];
     return providers.map((p) => {
+      // Claude is the agent this desk is built around: its account leads with the tall bars and the name at full size,
+      // while the providers under it keep the compact row.
+      const featured = p.agent === "claude" || p.icon === "claude";
       const tone = { fresh: "success", stale: "secondary", unavailable: "destructive" }[p.state] ?? "outline";
       const credits = p.credits?.unlimited ? "Credits: unlimited" : p.credits?.has_credits ? `Credits: ${p.credits.balance}` : null;
       const windows = p.windows ?? [];
       return v_flex()
         .id(`usage-agent-${p.agent}`)
-        .gap(10)
-        .px(12)
-        .py(10)
+        .gap(featured ? 12 : 10)
+        .px(featured ? 16 : 12)
+        .py(featured ? 14 : 10)
         .rounded(RADIUS.lg)
         .border_1()
         .border_color(k.border)
         .child(
           h_flex()
-            .gap(10)
+            .gap(featured ? 12 : 10)
             .items_center()
-            .child(h_flex().size(28).flex_none().items_center().justify_center().rounded(RADIUS.md).bg(k.muted).child(AgentLogo(p.icon ?? "agent", { size: 16 })))
+            .child(
+              h_flex()
+                .size(featured ? 36 : 28)
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.md)
+                .bg(k.muted)
+                .child(AgentLogo(p.icon ?? "agent", { size: featured ? 22 : 16 })),
+            )
             .child(
               v_flex()
                 .flex_1()
                 .min_w(0)
-                .gap(2)
-                .child(h_flex().gap(8).items_center().child(div().text_size(TEXT.base).font_medium().child(p.name)).child(Badge(STATE_WORDS[p.state] ?? p.state, tone)))
-                .child(div().truncate().text_size(TEXT.xs).text_color(k.mutedFg).child(p.words))
+                .gap(featured ? 3 : 2)
+                .child(
+                  h_flex()
+                    .gap(8)
+                    .items_center()
+                    .child(div().text_size(featured ? TEXT.lg : TEXT.base).when(featured, (e) => e.font_semibold()).when(!featured, (e) => e.font_medium()).child(p.name))
+                    .child(Badge(STATE_WORDS[p.state] ?? p.state, tone)),
+                )
+                .child(div().truncate().text_size(featured ? TEXT.sm : TEXT.xs).text_color(k.mutedFg).child(p.words))
                 .when(Boolean(p.identity?.words), (e) =>
                   e.child(h_flex().gap(5).items_center().text_size(TEXT.xs).text_color(k.dim).child(Icon("user", { size: 12 })).child(p.identity.words)),
                 )
                 .when(Boolean(credits), (e) => e.child(div().text_size(TEXT.xs).text_color(k.dim).child(credits))),
             ),
         )
-        .when(windows.length > 0, (e) => e.child(v_flex().pl(38).gap(8).children(windows.map((q, i) => this.window(k, q, `usage-w-${p.agent}-${i}`)))));
+        .when(windows.length > 0, (e) =>
+          e.child(
+            v_flex()
+              .pl(featured ? 48 : 38)
+              .gap(featured ? 12 : 8)
+              .children(windows.map((q, i) => this.window(k, q, `usage-w-${p.agent}-${i}`, { big: featured }))),
+          ),
+        );
     });
   }
 

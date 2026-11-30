@@ -139,8 +139,8 @@ export function Chips(row, { few = false, id = row.terminal } = {}) {
 }
 
 /** Provider limits grouped under their logos, with missing readings and unsupported sources named separately. */
-export function QuotaBars(quota, { id = "quota", compact = false, big = false, rows = [], tightest = false } = {}) {
-  return QuotaGroups(quota, { id, compact, big, rows, tightest });
+export function QuotaBars(quota, { id = "quota", compact = false, big = false, rows = [], tightest = false, lead = null } = {}) {
+  return QuotaGroups(quota, { id, compact, big, rows, tightest, lead });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

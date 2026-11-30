@@ -329,7 +329,7 @@ export default class Sidebar {
         ),
       )
       .when(!rail && Boolean(model.value?.quota?.length || rows.length), (e) =>
-        e.child(div().id("quota-box").mb(8).px(4).child(QuotaBars(model.value?.quota, { compact: true, big: true, rows }))),
+        e.child(div().id("quota-box").mb(8).px(4).child(QuotaBars(model.value?.quota, { compact: true, rows, lead: "claude" }))),
       )
       .when(rail, (e) =>
         e

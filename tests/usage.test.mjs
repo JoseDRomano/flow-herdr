@@ -203,6 +203,18 @@ test("limits without readings still draw honest words, and long window names hav
   assert.ok(label.made.find(([key, width]) => key === "w" && width >= 44));
 });
 
+test("the sidebar's lead gauge draws its tightest window large and its other windows compact", async () => {
+  const f = drawing();
+  const u = await usage("./usage.js", f.natives);
+  const quota = [{ ...CLAUDE_5H, icon: "claude" }, { ...CLAUDE_7D, icon: "claude" }, { ...CODEX_7D, icon: "codex" }];
+  const drawn = f.flat(u.QuotaGroups(quota, { compact: true, lead: "claude" }));
+  const figure = drawn.find((el) => el?.kids?.includes("64%"));
+  assert.ok(figure?.made.some(([key, size]) => key === "text_size" && size === 26), "the tightest window's figure draws at the gauge's size");
+  const secondary = drawn.find((el) => el?.kids?.includes("38%"));
+  assert.ok(secondary?.made.some(([key, size]) => key === "text_size" && size === 11), "the lead's other windows keep the compact row");
+  assert.ok(drawn.includes("≥12%"), "another provider's windows still draw");
+});
+
 test("Flow settings draws the hub-provided agent logo beside its name", async () => {
   const f = drawing();
   const d = await usage("./doctor.js", f.natives, true);
