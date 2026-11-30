@@ -179,7 +179,7 @@ export default class Machines {
       .rounded(RADIUS.md)
       .cursor_pointer()
       .hover((st) => st.bg(k.accent))
-      .tooltip(`${s.name}${thread ? ` · ${kindOf(thread.kind)[1]}` : ""}${s.branch ? ` · ${s.branch}` : ""}${s.folder ? `\n${s.folder}` : ""}`)
+      .tooltip(`${s.name}${thread ? ` · ${kindOf(thread.kind)[1]}` : ""}${thread?.wait ? ` · waiting on ${thread.wait.on}` : ""}${s.branch ? ` · ${s.branch}` : ""}${s.folder ? `\n${s.folder}` : ""}`)
       .on_click(() => {
         run("space.select", { id: s.id });
         showWork();
@@ -188,6 +188,7 @@ export default class Machines {
       .child(div().flex_shrink_1().min_w(0).truncate().font_medium().child(s.name))
       .child(div().flex_1())
       .when(Boolean(s.branch), (e) => e.child(div().max_w(200).truncate().text_size(TEXT.xs).text_color(k.dim).child(s.branch)))
+      .when(Boolean(thread?.wait), (e) => e.child(Icon("hourglass", { size: 11, color: k.warning })))
       .when(status !== "idle", (e) => e.child(div().size(7).flex_none().rounded(4).bg(statusColor(k, status))));
   }
 

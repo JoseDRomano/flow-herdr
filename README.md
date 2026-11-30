@@ -108,11 +108,18 @@ The main machine is this computer unless `flow.json` in the Herdr home names ano
 { "main": "acme-dev" }
 ```
 
-The sidebar lists threads in place of spaces, as cards: the kind's icon, the title, the kind, the machine it works on,
+The sidebar lists the active threads in place of spaces, as cards: the kind's icon, the title, the kind, the machine it works on,
 how many panes it has open and how long ago it started, then what its agents are doing (need you, working, done). A
 card is one thing to click: it shows the thread, a drag moves it and a double-click renames it; the terminals inside
 aren't listed. Right-click one to change its kind, rename it, mark it resolved, turn it back into a plain space (**Not a
 thread**) or close it.
+
+When a thread is waiting on something outside Flow, park it with the hourglass on its card or **Waiting on…** in its
+menu. Say what it waits on — a review, CI, a deploy, a reply — and pick a check-back: 30 minutes, an hour, three hours,
+tomorrow at 9, or none. The thread keeps its space and panes but moves under **Waiting**, with its reason, how long it
+has waited and its reminder. **Resume** (▶ on the row, or in its menu) puts it back among the active threads; opening it
+does not. A check-back sends one quiet toast, and the row keeps its alarm until you resume it or change the reminder. An
+agent that needs you still shows on a waiting row.
 
 When the work is done, mark the thread **resolved** with the ✓ on its card (or **Mark resolved…** in its menu). It asks
 once, then closes the thread's panes and their terminals and moves it to **Resolved**, folded under the threads, where a

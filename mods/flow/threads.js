@@ -6,10 +6,12 @@
 // (termmenu.js) run them in Herdr.
 
 /**
- * The shared-state key holding the threads: `{ threads: { [space id]: { kind, title, machine, at, where, folder? } },
+ * The shared-state key holding the threads: `{ threads: { [space id]: { kind, title, machine, at, where, folder?, wait? } },
  * pending, resolved }`. `machine` is the space's (null for this computer); `where` is `{ machine, folder, argv, pane }`
  * when the thread works on a machine other than the main one (`local` for this computer), else null; `argv` and `pane`
  * only for a bridge thread. `folder`, kept only when set, is the folder of a thread without `where` on its own machine.
+ * `wait`, kept only while the thread is parked, is `{ on, since, check, notifiedAt }`: what it waits on, since when,
+ * when to be reminded, and when that reminder was sent.
  * `resolved` lists the threads marked done, newest first, whose spaces were closed:
  * `[{ id, kind, title, where, at, resolvedAt }]`.
  */
@@ -46,6 +48,14 @@ export function whereOf(w) {
   return { machine: w.machine, folder: typeof w.folder === "string" && w.folder ? w.folder : null, argv, pane: typeof w.pane === "string" && w.pane ? w.pane : null };
 }
 
+/** A thread's `wait` as kept: what it waits on, since when, its reminder and when that was sent; else null. */
+export function waitOf(w) {
+  if (!w || typeof w.on !== "string" || !w.on.trim()) return null;
+  const check = Number(w.check) > 0 ? Number(w.check) : null;
+  const notifiedAt = check && Number(w.notifiedAt) > 0 ? Number(w.notifiedAt) : null;
+  return { on: w.on.trim(), since: Number(w.since) > 0 ? Number(w.since) : null, check, notifiedAt };
+}
+
 /** A folder as kept: a full path, else null. */
 const fullPath = (f) => (typeof f === "string" && f.startsWith("/") ? f : null);
 
@@ -56,7 +66,8 @@ export function normalize(stored) {
     if (!id || !t || typeof t.title !== "string" || !t.title.trim()) continue;
     const machine = typeof t.machine === "string" && t.machine ? t.machine : null;
     const folder = fullPath(t.folder);
-    threads[id] = { kind: KIND_SET.has(t.kind) ? t.kind : "fix", title: t.title.trim(), machine, at: Number(t.at) || 0, where: whereOf(t.where), ...(folder ? { folder } : {}) };
+    const wait = waitOf(t.wait);
+    threads[id] = { kind: KIND_SET.has(t.kind) ? t.kind : "fix", title: t.title.trim(), machine, at: Number(t.at) || 0, where: whereOf(t.where), ...(folder ? { folder } : {}), ...(wait ? { wait } : {}) };
   }
   const pending = (Array.isArray(stored?.pending) ? stored.pending : []).filter(
     (p) => p && typeof p.title === "string" && p.title.trim() && KIND_SET.has(p.kind) && Array.isArray(p.before),
@@ -168,6 +179,94 @@ export function edit(stored, id, { kind, title, folder = null }) {
     ...(t.where ? { where: { ...t.where, folder: f } } : f ? { folder: f } : {}),
   };
   return { ...s, threads: { ...s.threads, [id]: next } };
+}
+
+/** The reminders a parked thread can be given: [key, label]. */
+export const WAIT_WHENS = [
+  ["none", "No reminder"],
+  ["30m", "30m"],
+  ["1h", "1h"],
+  ["3h", "3h"],
+  ["tomorrow", "Tomorrow 9:00"],
+];
+
+/** When a reminder picked from WAIT_WHENS falls due, ms; null for none. */
+export function checkAt(when, now = Date.now()) {
+  if (when === "30m") return now + 30 * 60_000;
+  if (when === "1h") return now + 60 * 60_000;
+  if (when === "3h") return now + 3 * 60 * 60_000;
+  if (when === "tomorrow") {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+    return d.getTime();
+  }
+  return null;
+}
+
+/** How long until `at`, in a few letters: "12m", "3h", "2d". */
+const ahead = (at, now) => {
+  const m = Math.ceil(Math.max(0, at - now) / 60_000);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return h < 48 ? `${h}h` : `${Math.floor(h / 24)}d`;
+};
+
+/** A parked thread's reminder as a few words: "check in 2h", "check due", or empty when it has none. */
+export function checkWords(wait, now = Date.now()) {
+  if (!wait?.check) return "";
+  const late = now - wait.check;
+  if (late >= 0) return late < 60_000 ? "check due" : `check due ${ago(wait.check, now)} ago`;
+  return `check in ${ahead(wait.check, now)}`;
+}
+
+/**
+ * The store with a thread parked on `on`, its reminder at `check` (null for none). A thread already parked keeps the
+ * moment it started waiting; a new reminder clears the one already sent.
+ */
+export function wait(stored, id, { on, check = null, at = Date.now() } = {}) {
+  const s = normalize(stored);
+  const t = s.threads[id];
+  const text = String(on ?? "").trim();
+  if (!t || !text) return s;
+  const when = Number(check) > 0 ? Number(check) : null;
+  const was = t.wait;
+  const same = Boolean(was && was.check === when);
+  const next = { on: text, since: was?.since ?? at, check: when, notifiedAt: same ? was.notifiedAt : null };
+  return { ...s, threads: { ...s.threads, [id]: { ...t, wait: next } } };
+}
+
+/** The store with a parked thread back among the active ones; its space and panes stay as they are. */
+export function resume(stored, id) {
+  const s = normalize(stored);
+  const t = s.threads[id];
+  if (!t?.wait) return s;
+  const { wait: _wait, ...rest } = t;
+  return { ...s, threads: { ...s.threads, [id]: rest } };
+}
+
+/** The store with a parked thread's reminder sent at `at`, so it isn't sent again. */
+export function reminded(stored, id, at = Date.now()) {
+  const s = normalize(stored);
+  const t = s.threads[id];
+  if (!t?.wait?.check) return s;
+  return { ...s, threads: { ...s.threads, [id]: { ...t, wait: { ...t.wait, notifiedAt: at } } } };
+}
+
+/** The parked threads whose reminder is due and not yet sent, earliest reminder first. */
+export function dueWaits(stored, now = Date.now()) {
+  const { threads } = normalize(stored);
+  return Object.entries(threads)
+    .filter(([, t]) => t.wait?.check && t.wait.check <= now && !t.wait.notifiedAt)
+    .map(([id, thread]) => ({ id, thread }))
+    .sort((a, b) => a.thread.wait.check - b.thread.wait.check);
+}
+
+/** The order parked threads are listed: reminders due first, then the longest wait. */
+export function waitOrder(a, b, now = Date.now()) {
+  const late = (t) => Boolean(t?.wait?.check && t.wait.check <= now);
+  if (late(a) !== late(b)) return late(a) ? -1 : 1;
+  return (a?.wait?.since ?? 0) - (b?.wait?.since ?? 0);
 }
 
 /** The store without the thread of a space: the space stays, among the other spaces. */

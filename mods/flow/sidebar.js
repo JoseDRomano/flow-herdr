@@ -1,11 +1,11 @@
 // The cockpit sidebar, in place of Herdr's Spaces and Agents lists: the work area and the pinned apps (the config's
-// `spaces`) with their counts, then the threads (threads.js) as cards, the resolved ones and the other spaces folded
-// under them. It also posts the hub's notifications, as Herdr toasts while the window is in front and system ones
-// otherwise; the window's commands run in commands.js.
+// `spaces`) with their counts, then the threads (threads.js) as cards, the parked ones as compact rows, the resolved
+// ones and the other spaces folded under them. It also posts the hub's notifications and a parked thread's check-back,
+// as Herdr toasts while the window is in front and system ones otherwise; the window's commands run in commands.js.
 
 import { div, Background, PathBuilder } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { run, shared, setShared, focused, spaces, agents, machines, panes, terminals, setAgentOrder, openOverlay, readTextFile, exec } from "herdr";
+import { run, shared, setShared, focused, spaces, agents, machines, panes, terminals, setAgentOrder, openOverlay, readTextFile, exec, notify } from "herdr";
 import * as hub from "./hub.js";
 import { followBrowser } from "./web.js";
 import { deliver } from "./notify.js";
@@ -14,10 +14,11 @@ import { option } from "./config.js";
 import { show, showWork, screens } from "./screens.js";
 import { GITLAB_ORANGE } from "./gitlab-data.js";
 import { togglePalette, openRecap, hint, keyFor, keyText, lend, askResolve } from "./commands.js";
+import { openWaitForm } from "./wait-form.js";
 import { UpdateTag, pending as pendingUpdate } from "./update.js";
 import { SettingsLink, HerdrLinks } from "./doctor.js";
 import { openUsage, inkOn } from "./usage.js";
-import { THREADS, KINDS, kindOf, settle as settleThreads, split as splitThreads, unbridged, bridged, activity, ago, threadFolder, normalize as threadsOf, dropSlot, moveTo, DRAG_PX } from "./threads.js";
+import { THREADS, KINDS, kindOf, settle as settleThreads, split as splitThreads, unbridged, bridged, activity, ago, threadFolder, normalize as threadsOf, dropSlot, moveTo, DRAG_PX, waitOrder, dueWaits, reminded, resume as resumeThread, checkWords } from "./threads.js";
 import { BRIDGES, remember, machineWords } from "./bridge.js";
 import { focusPane } from "./termmenu.js";
 import { tokens, alpha, TEXT, RADIUS, Icon, Kbd, Button, openMenu, StageHeading, HoverCard, Hover, Flashes, HubDown, dur, Mono, AgentLogo, providersOf, SkyGlow } from "./ui.js";
@@ -137,6 +138,9 @@ export default class Sidebar {
       if (m.notify) this.toast(m.notify, cx);
       cx.notify();
     });
+    // A parked thread's check-back sends one quiet reminder; its row keeps the alarm until it is resumed.
+    cx.timer.after(5_000, (cx) => this.remindWaits(cx));
+    cx.timer.every(60_000, (cx) => this.remindWaits(cx));
   }
 
   close() {
@@ -151,6 +155,24 @@ export default class Sidebar {
   /** A hub notification, as notify.js shows it: Herdr's toast in front, the system's behind. */
   toast(n, cx) {
     deliver(n, this.install, cx);
+  }
+
+  /** One reminder for the parked threads whose check-back came due, marked sent so it is not repeated. */
+  remindWaits(cx) {
+    const due = dueWaits(shared(THREADS));
+    if (!due.length) return;
+    const now = Date.now();
+    let store = shared(THREADS);
+    for (const d of due) store = reminded(store, d.id, now);
+    setShared(THREADS, store);
+    const line = (d) => {
+      const name = spaces().find((s) => s.id === d.id)?.name ?? d.thread.title;
+      const waited = ago(d.thread.wait.since, now);
+      return `${name} — ${d.thread.wait.on}${waited ? ` · waiting ${waited}` : ""}`;
+    };
+    const body = due.length === 1 ? line(due[0]) : `${due.slice(0, 2).map(line).join("\n")}${due.length > 2 ? `\nand ${due.length - 2} more` : ""}`;
+    notify({ title: due.length === 1 ? "Still waiting" : `${due.length} threads still waiting`, body, level: "info", icon: "mods/flow/flow.svg", timeout: 8000 });
+    cx.notify();
   }
 
   /** The agents menu's `flow.agents|…`; the window's are the runner's. */
@@ -676,10 +698,14 @@ export default class Sidebar {
     return next;
   }
 
-  /** A thread's menu: edit it, rename it, its kind, mark it resolved, leave it as a plain space, close it. */
+  /** A thread's menu: resume or park it, edit it, rename it, its kind, mark it resolved, leave it as a plain space, close it. */
   threadMenu(s, thread) {
+    const waiting = Boolean(thread.wait);
     openMenu(
       [
+        ...(waiting ? [{ label: "Resume thread", icon: "play", command: `thread:resume|${s.id}` }] : []),
+        { label: waiting ? "Change what it waits on…" : "Waiting on…", icon: "hourglass", command: `thread:wait|${s.id}` },
+        "separator",
         { label: "Edit thread…", icon: "sliders-horizontal", command: `thread:edit|${s.id}` },
         { label: "Rename…", icon: "pencil", run: ["space.rename", { id: s.id }] },
         "separator",
@@ -737,10 +763,15 @@ export default class Sidebar {
       .child(h_flex().gap(4).items_center().text_size(10.5).font_semibold().text_color(k.ring).child(Icon("plus", { size: 12, color: k.ring })).child("New thread"));
   }
 
+  /** The quiet line under Threads when every thread is parked. */
+  threadIdle(k) {
+    return h_flex().id("thread-idle").h(26).px(10).items_center().text_size(TEXT.xs).text_color(k.dim).child("Nothing active");
+  }
+
   /**
    * A thread as a card: its kind's tile, its title, its kind, where it works, how many panes and how long it has been
    * open, then what its agents are doing. Nothing in it is a link of its own: a click shows the thread, a drag moves
-   * it, a double-click renames it, a right-click opens its menu, and ✓ asks before resolving it.
+   * it, a double-click renames it, a right-click opens its menu, the hourglass parks it and ✓ asks before resolving it.
    */
   threadCard(k, { s, n, thread, line }, { colors, ps, byAddress }) {
     const STATUS = { blocked: "needs_you", failed: "failed", working: "working", done: "done", idle: "idle" };
@@ -777,6 +808,22 @@ export default class Sidebar {
         askResolve(s.id);
       })
       .child(Icon("circle-check", { size: 14, color: k.dim }));
+    const waitButton = h_flex()
+      .id(`thread-wait-${s.id}`)
+      .size(22)
+      .flex_none()
+      .items_center()
+      .justify_center()
+      .rounded(RADIUS.md)
+      .hover((st) => st.bg(alpha(k.foreground, 0.08)))
+      .tooltip("Mark waiting: keeps its panes")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_mouse_up("left", (_e, cx) => {
+        cx.stop_propagation();
+        this.threadDrag = null;
+        openWaitForm(s.id);
+      })
+      .child(Icon("hourglass", { size: 14, color: k.dim }));
     const card = v_flex()
       .id(id)
       .relative()
@@ -838,7 +885,7 @@ export default class Sidebar {
               .flex_1()
               .min_w(0)
               .gap(3)
-              .child(h_flex().items_start().gap(6).min_w(0).child(div().flex_1().min_w(0).whitespace_normal().max_h(36).overflow_hidden().text_size(TEXT.base).font_semibold().text_color(k.foreground).tooltip(s.name).child(s.name)).when(hovered || on, (e) => e.child(resolveButton)))
+              .child(h_flex().items_start().gap(6).min_w(0).child(div().flex_1().min_w(0).whitespace_normal().max_h(36).overflow_hidden().text_size(TEXT.base).font_semibold().text_color(k.foreground).tooltip(s.name).child(s.name)).when(hovered || on, (e) => e.child(h_flex().gap(2).flex_none().child(waitButton).child(resolveButton))))
               .child(h_flex().gap(6).items_center().min_w(0).text_size(TEXT.xs).text_color(k.dim).child(div().flex_1().min_w(0).truncate().tooltip(meta).child(meta)).child(Mono(ago(thread.at), { size: 10.5, color: k.dim }))),
           ),
       )
@@ -903,6 +950,130 @@ export default class Sidebar {
       .children(threads.map((t, n) => this.threadCard(k, { s: t.space, n, thread: t.thread, line: lineOf(n) }, ctx)));
   }
 
+  /** The parked threads, folded under their heading: one compact row each, ordered by reminder and how long they waited. */
+  waitingRows(k, waiting, { ps, byAddress }) {
+    if (!waiting.length) return [];
+    const now = Date.now();
+    const open = shared("flow.threads.waiting.open") !== false;
+    const due = waiting.filter(({ thread }) => thread.wait.check && thread.wait.check <= now).length;
+    const head = StageHeading("waiting-head", "Waiting", {
+      color: due ? k.warning : k.dim,
+      count: waiting.length,
+      action: Button("waiting-toggle", {
+        icon: open ? "chevron-down" : "chevron-right",
+        variant: "ghost",
+        size: "icon-sm",
+        tooltip: open ? "Hide the parked threads" : "Show the parked threads",
+        onClick: () => setShared("flow.threads.waiting.open", !open),
+      }),
+    });
+    if (!open) return [head];
+    return [head, ...waiting.map(({ space, thread }) => this.waitingRow(k, space, thread, { ps, byAddress }))];
+  }
+
+  /**
+   * A parked thread as a row: what it waits on, how long, its reminder, and any agent that still needs you. A click
+   * shows it, a double-click renames it, a right-click opens its menu, and ▶ resumes it.
+   */
+  waitingRow(k, s, thread, { ps, byAddress }) {
+    const STATUS = { blocked: "needs_you", failed: "failed", working: "working", done: "done", idle: "idle" };
+    const stageOf = (p) => (p.terminal ? (byAddress.get(p.terminal)?.stage ?? STATUS[agentStatus(p.status)] ?? null) : null);
+    const act = activity(s, ps, stageOf);
+    const id = `wait-${s.id}`;
+    const wait = thread.wait;
+    const now = Date.now();
+    const due = Boolean(wait.check && wait.check <= now);
+    const hovered = this.hover.is(id);
+    const on = s.active && (shared("flow.app") ?? "work") === "work";
+    const urgent = act.needs_you > 0 ? k.blocked : act.failed > 0 ? k.destructive : null;
+    const why = act.needs_you > 0 ? `${act.needs_you} ${act.needs_you === 1 ? "terminal needs" : "terminals need"} you` : `${act.failed} stopped`;
+    const waited = ago(wait.since, now);
+    const check = checkWords(wait, now);
+    const reminder = check.replace(/^check /, "");
+    const meta = [`on ${wait.on}`, waited || null].filter(Boolean).join(" · ");
+    const machine = thread.where?.machine ?? s.machine ?? null;
+    const tip = [kindOf(thread.kind)[1], machine ? machineWords(machine) : null, `on ${wait.on}`, waited ? `waiting ${waited}` : "waiting", check].filter(Boolean).join(" · ");
+    const resumeButton = h_flex()
+      .id(`wait-resume-${s.id}`)
+      .size(20)
+      .flex_none()
+      .items_center()
+      .justify_center()
+      .rounded(RADIUS.sm)
+      .hover((st) => st.bg(alpha(k.foreground, 0.08)))
+      .tooltip("Resume: back among the active threads")
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_mouse_up("left", (_e, cx) => {
+        cx.stop_propagation();
+        setShared(THREADS, resumeThread(shared(THREADS), s.id));
+        cx.notify();
+      })
+      .child(Icon("play", { size: 12, color: k.mutedFg }));
+    const row = h_flex()
+      .id(id)
+      .relative()
+      .mx(4)
+      .mb(CARD_GAP)
+      .px(9)
+      .py(7)
+      .gap(9)
+      .items_center()
+      .rounded(8)
+      .cursor_pointer()
+      .when(on, (e) => e.bg(k.accent))
+      .hover((st) => st.bg(k.accent))
+      .when(Boolean(urgent || due), (e) => e.child(div().absolute().left(0).top(8).bottom(8).w(2).rounded(1).bg(urgent ?? k.warning)))
+      .on_mouse_up("left", (e, cx) => {
+        if (e.click_count > 1) run("space.rename", { id: s.id });
+        else {
+          run("space.select", { id: s.id });
+          showSpace(s.id);
+        }
+        cx.notify();
+      })
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        this.threadMenu(s, thread);
+      })
+      .child(Icon("hourglass", { size: 14, color: urgent ?? (due ? k.warning : k.mutedFg) }))
+      .child(
+        v_flex()
+          .flex_1()
+          .min_w(0)
+          .gap(2)
+          .child(
+            h_flex()
+              .gap(6)
+              .items_center()
+              .min_w(0)
+              .child(div().flex_1().min_w(0).truncate().text_size(TEXT.sm).font_medium().text_color(k.foreground).tooltip(s.name).child(s.name))
+              .when(Boolean(urgent), (e) =>
+                e.child(h_flex().flex_none().gap(4).items_center().tooltip(why).child(div().size(5).flex_none().rounded(3).bg(urgent)).child(div().text_size(9.5).font_semibold().text_color(urgent).child(act.needs_you > 0 ? "needs you" : "stopped"))),
+              )
+              .when(hovered, (e) => e.child(resumeButton)),
+          )
+          .child(
+            h_flex()
+              .gap(5)
+              .items_center()
+              .min_w(0)
+              .child(div().flex_1().min_w(0).truncate().text_size(10.5).text_color(k.dim).tooltip(tip).child(meta))
+              .when(Boolean(reminder), (e) =>
+                e.child(
+                  h_flex()
+                    .flex_none()
+                    .gap(3)
+                    .items_center()
+                    .tooltip(check)
+                    .child(Icon(due ? "alarm-clock" : "clock", { size: 11, color: due ? k.warning : k.dim }))
+                    .child(div().text_size(9.5).text_color(due ? k.warning : k.dim).child(reminder)),
+                ),
+              ),
+          ),
+      );
+    return this.hover.track(row, id);
+  }
+
   /** The threads marked resolved, folded until opened: each a line of its own, right-click to take it off the list. */
   resolvedRows(k) {
     const resolved = threadsOf(shared(THREADS)).resolved;
@@ -963,8 +1134,11 @@ export default class Sidebar {
     const sp = spaces();
     const ps = panes();
     const colors = this.spaceColors(sp);
-    const { threads } = splitThreads(this.threadStore(sp), sp);
-    const threadOf = new Map(threads.map((t) => [t.space.id, t.thread]));
+    const { threads: allThreads } = splitThreads(this.threadStore(sp), sp);
+    const now = Date.now();
+    const threads = allThreads.filter((t) => !t.thread.wait);
+    const waiting = allThreads.filter((t) => t.thread.wait).sort((a, b) => waitOrder(a.thread, b.thread, now));
+    const threadOf = new Map(allThreads.map((t) => [t.space.id, t.thread]));
     const placeOf = (s) => {
       const tabs = new Set((s.tabs ?? []).map((t) => t.id));
       return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
@@ -1085,13 +1259,16 @@ export default class Sidebar {
         ),
     });
     const withTerms = (r) => [row(r), ...(folded.has(r.s.id) ? [] : this.termRows(k, r.s, ps, byAddress, r.tree))];
-    // The threads lead as cards, in Herdr's order, then the resolved ones; the spaces that aren't threads follow, folded
-    // until opened.
+    // The active threads lead as cards, in Herdr's order, then the parked ones and the resolved; the spaces that aren't
+    // threads follow, folded until opened.
     const lead = [
       this.threadHead(threads.length),
       ...(threads.length
         ? [this.threadList(k, threads, sp, { colors, ps, byAddress })]
-        : [this.threadEmpty(k)]),
+        : waiting.length
+          ? [this.threadIdle(k)]
+          : [this.threadEmpty(k)]),
+      ...this.waitingRows(k, waiting, { ps, byAddress }),
       ...this.resolvedRows(k),
     ];
     if (!ordered.length) return lead;
@@ -1224,8 +1401,9 @@ export default class Sidebar {
           .rounded(RADIUS.md)
           .cursor_pointer()
           .when(s.active, (e) => e.bg(k.selected))
+          .when(Boolean(thread.wait), (e) => e.opacity(0.55))
           .hover((st) => st.bg(k.accent))
-          .tooltip(`${kindOf(thread.kind)[1]} · ${s.name}`)
+          .tooltip(`${kindOf(thread.kind)[1]} · ${s.name}${thread.wait ? ` · waiting on ${thread.wait.on}` : ""}`)
           .on_click(() => {
             run("space.select", { id: s.id });
             showSpace(s.id);

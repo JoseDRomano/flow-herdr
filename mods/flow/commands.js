@@ -19,8 +19,9 @@ import { projectPanels } from "./projects.js";
 import { FOLDERS, deleteFolder, toggleFolder, moveMachine } from "./folders.js";
 import { openFolderName } from "./folder-name.js";
 import { openThreadForm } from "./thread-form.js";
+import { openWaitForm } from "./wait-form.js";
 import { openGitlabForm } from "./gitlab-form.js";
-import { THREADS, KINDS, mark, release, resolve, forget, activity } from "./threads.js";
+import { THREADS, KINDS, mark, release, resolve, resume, forget, activity } from "./threads.js";
 import { openMachineMenu, openRouteForm, splitOnto, reconnect } from "./termmenu.js";
 
 /** The view that runs the window's commands in each layout: always shown there, and only once. */
@@ -83,6 +84,8 @@ export const CATALOGUE = [
   entry("flow.usage", "Usage and limits", "gauge", "Agents", "quota limits tokens spend estimate account plan"),
   entry("flow.thread", "New thread…", "git-branch", "Agents", "fix feature bug space work new main machine"),
   entry("flow.thread:edit", "Edit this thread…", "sliders-horizontal", "Agents", "rename name kind folder properties change"),
+  entry("flow.thread:wait", "Mark this thread waiting…", "hourglass", "Agents", "park pause blocked review ci deploy reply waiting reminder"),
+  entry("flow.thread:resume", "Resume this thread", "play", "Agents", "wake unpark back active waiting"),
   entry("flow.start", "Start work…", "play", "Agents", "new agent worktree ticket pr prompt task branch"),
   entry("flow.resume", "Resume stopped agents", "play", "Agents", "restart reboot resume session"),
   entry("flow.queue", "Prompt queue", "list", "Agents", "follow-ups send later", { layouts: ["flow"] }),
@@ -496,10 +499,10 @@ const WINDOW = {
   start: () => openStart(),
   thread: () => openThreadForm(),
   // A thread's menus: `thread:new|<kind>` opens the dialog on that kind, `edit[|<space>]` opens it on that thread (the
-  // shown space's when none is named) and `confirm|<space>` asks before resolving it;
-  // `kind|<space>|<kind>` changes a thread's kind or makes a space a thread, `release|<space>` leaves the space among the
-  // other ones, `resolve|<space>` marks it done and closes its panes, and `forget|<space|*>` takes it off the resolved
-  // list, on the person's pick only.
+  // shown space's when none is named), `wait[|<space>]` parks it and `resume[|<space>]` brings it back, and
+  // `confirm|<space>` asks before resolving it; `kind|<space>|<kind>` changes a thread's kind or makes a space a
+  // thread, `release|<space>` leaves the space among the other ones, `resolve|<space>` marks it done and closes its
+  // panes, and `forget|<space|*>` takes it off the resolved list, on the person's pick only.
   "thread:": (arg, _cx, ctx) => threadCommand(arg, Boolean(ctx.person)),
   kit: () => openOverlay({ mod: "flow", props: { app: "kit" }, kind: "window", key: "flow-kit", width: 0.85, height: 0.9 }),
   "kit:": (tab) => openOverlay({ mod: "flow", props: { app: "kit", tab }, kind: "window", key: "flow-kit", width: 0.85, height: 0.9 }),
@@ -534,12 +537,16 @@ function threadCommand(arg, person) {
   const [verb, ...rest] = arg.split("|");
   if (verb === "new") return openThreadForm({ kind: KIND_NAMES.has(rest[0]) ? rest[0] : "fix" });
   if (verb === "edit") return editThread(rest[0] || focused()?.space);
+  if (verb === "wait") return waitThread(rest[0] || focused()?.space);
   if (verb === "confirm" && rest[0]) return askResolve(rest[0]);
-  if (!person || !rest[0]) return;
-  const space = spaces().find((s) => s.id === rest[0]);
+  if (!person) return;
+  const id = rest[0] || focused()?.space;
+  if (!id) return;
+  const space = spaces().find((s) => s.id === id);
   if (verb === "kind" && space && KIND_NAMES.has(rest[1])) setShared(THREADS, mark(shared(THREADS), space, rest[1]));
-  else if (verb === "release") setShared(THREADS, release(shared(THREADS), rest[0]));
-  else if (verb === "forget") setShared(THREADS, forget(shared(THREADS), rest[0]));
+  else if (verb === "resume") wakeThread(id);
+  else if (verb === "release") setShared(THREADS, release(shared(THREADS), id));
+  else if (verb === "forget") setShared(THREADS, forget(shared(THREADS), id));
   else if (verb === "resolve" && space && shared(THREADS)?.threads?.[space.id]) {
     // Out of the threads first, so the space closing doesn't read as a thread lost; then its panes and terminals go.
     setShared(THREADS, resolve(shared(THREADS), space));
@@ -551,6 +558,18 @@ function threadCommand(arg, person) {
 function editThread(id) {
   if (id && shared(THREADS)?.threads?.[id]) return openThreadForm({ edit: id });
   notify({ title: "This space isn't a thread", body: "Make it one from its menu in the sidebar, or open a new thread.", level: "info", timeout: 4000 });
+}
+
+/** Parks the thread of a space, asking what it waits on; says so when there is no thread to park. */
+function waitThread(id) {
+  if (id && shared(THREADS)?.threads?.[id]) return openWaitForm(id);
+  notify({ title: "No thread to park", body: "Pick a thread first, or open a new one.", level: "info", timeout: 4000 });
+}
+
+/** Brings the thread of a space back among the active ones; says so when that space isn't a thread. */
+function wakeThread(id) {
+  if (id && shared(THREADS)?.threads?.[id]) return setShared(THREADS, resume(shared(THREADS), id));
+  notify({ title: "This space isn't a thread", body: "Park a thread first, then resume it.", level: "info", timeout: 4000 });
 }
 
 /** Asks before resolving a thread, saying what closes with it: a menu whose Resolve the person picks, Cancel first. */

@@ -1675,6 +1675,7 @@ export default class Settings {
     const installed = agents.filter((a) => a.installed).length;
     const threads = shared(THREADS) ?? {};
     const open = Object.keys(threads.threads ?? {}).length;
+    const parked = Object.values(threads.threads ?? {}).filter((t) => t?.wait).length;
     const resolved = (threads.resolved ?? []).length;
     const unseen = (tab) => (this.options ?? []).filter((o) => !o.seen && this.optionList(tab).includes(o)).length;
     const current = LAYOUT_CHOICES.find((l) => l.name === shownLayout()) ?? LAYOUT_CHOICES[0];
@@ -1695,7 +1696,7 @@ export default class Settings {
       if (!agents.length) return { text: "No agents found yet", tone: null };
       return { text: `${installed} installed${agents.length > installed ? ` · ${agents.length - installed} to add` : ""}`, tone: agents.length > installed ? k.warning : null };
     }
-    if (id === "work") return { text: `${open} open · ${resolved} resolved`, tone: null };
+    if (id === "work") return { text: `${open} open · ${parked} waiting · ${resolved} resolved`, tone: null };
     if (id === "data") {
       const gitlab = shared(GITLAB_SHARED);
       return { text: gitlab?.host ? `GitLab · ${gitlab.host}` : "GitLab not connected", tone: null };
@@ -1968,6 +1969,7 @@ export default class Settings {
   workEl(k) {
     const threadState = shared(THREADS) ?? {};
     const threads = Object.keys(threadState.threads ?? {}).length;
+    const parked = Object.values(threadState.threads ?? {}).filter((t) => t?.wait).length;
     const resolved = (threadState.resolved ?? []).length;
     const rows = [
       this.settingsCard(k, {
@@ -1983,7 +1985,7 @@ export default class Settings {
             .gap(14)
             .items_center()
             .flex_wrap()
-            .child(div().text_size(TEXT.sm).text_color(k.mutedFg).child(`${threads} open · ${resolved} resolved`))
+            .child(div().text_size(TEXT.sm).text_color(k.mutedFg).child(`${threads} open · ${parked} waiting · ${resolved} resolved`))
             .child(div().flex_1())
             .child(Button("work-add-machine", { label: "Add machine", icon: "server", variant: "outline", size: "sm", onClick: () => run("mod.open", { name: "machine-add" }) })),
         ],
